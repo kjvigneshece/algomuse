@@ -57,7 +57,7 @@
 <script>
 const ENGINES=[
  {name:"Legacy",role:"Trend following index options",sl:25,tgt:50,max:2},
- {name:"Champion",role:"Momentum + premium align aana dhaan entry",sl:30,tgt:60,max:3},
+ {name:"Champion",role:"Momentum: enter only when momentum and premium align",sl:30,tgt:60,max:3},
  {name:"Supreme",role:"Reversal at support/resistance",sl:25,tgt:50,max:2},
  {name:"Expiry Blast",role:"Expiry-day engine only",sl:40,tgt:100,max:2},
  {name:"Fire Bolt",role:"Fast breakout scalp",sl:20,tgt:30,max:3}];
@@ -96,7 +96,7 @@ function addTrade(){
         exit=parseFloat(document.getElementById("fExit").value),
         lot=parseFloat(document.getElementById("fLotSize").value||0),
         costs=parseFloat(document.getElementById("fCosts").value||0);
-  if(isNaN(entry)||isNaN(exit)||!lot)return alert("Entry, exit, lot size fill pannunga");
+  if(isNaN(entry)||isNaN(exit)||!lot)return alert("Please fill entry, exit and lot size");
   trades.push({date:new Date().toISOString().slice(0,10),
     engine:sel.value,index:document.getElementById("fIndex").value,
     strike:document.getElementById("fStrike").value,entry,exit,

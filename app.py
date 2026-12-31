@@ -51,6 +51,21 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, load_trades())
         elif path == "/api/stats":
             self._json(200, stats(load_trades()))
+        elif path == "/api/feed/test":
+            # Login + index quote check. Never returns credentials/tokens.
+            try:
+                from feed.angel_one import AngelOneFeed
+                feed = AngelOneFeed()
+                feed.login()
+                quote = feed.quote({"NSE": ["99926000"], "BSE": ["99919000"]})
+                self._json(200, {"ok": True, "feed": "connected",
+                                 "paper_only": True, "quote": quote})
+            except KeyError as exc:
+                self._json(503, {"ok": False, "feed": "waiting",
+                                 "error": f"missing env var {exc}"})
+            except Exception as exc:
+                self._json(502, {"ok": False, "feed": "error",
+                                 "error": str(exc)[:300]})
         elif path == "/api/health":
             self._json(200, {"ok": True, "paper_only": True,
                              "real_orders_locked": True,

@@ -387,7 +387,10 @@ function render(){
   const age=runner&&runner.tick_age_seconds;
   $("indices").innerHTML=INDICES.map(name=>{
     const price=q[name];
-    const feed=price?(age!=null&&age<180?"LIVE":"LAST CLOSE"):"WAITING";
+    const ist=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));
+    const mins=ist.getHours()*60+ist.getMinutes();
+    const mktOpen=ist.getDay()>=1&&ist.getDay()<=5&&mins>=555&&mins<=930;
+    const feed=mktOpen?(price?(age!=null&&age<180?"LIVE":"LAST CLOSE"):"WAITING"):"MARKET CLOSED";
     const engine=name==="BANKNIFTY"?"STANDBY":(runner&&runner.running?"ACTIVE":"STANDBY");
     return `<div class="card">
       <div class="index-head"><span class="name">${name}</span>
@@ -557,7 +560,10 @@ function render(){
 
   if(insight&&insight.insight){
     $("aiInsight").innerHTML=insight.insight.replace(/\n/g,"<br>");
-    $("aiInsightTime").textContent="Published "+(insight.published_at||"")+
+    const _i2=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));
+    const _m2=_i2.getHours()*60+_i2.getMinutes();
+    const _o2=_i2.getDay()>=1&&_i2.getDay()<=5&&_m2>=555&&_m2<=930;
+    $("aiInsightTime").textContent=(_o2?"":"MARKET CLOSED · Last ")+"Published "+(insight.published_at||"")+
       " · Suggestion: "+(insight.suggestion||"—");
   }
   const aiIdx=(analysis&&analysis.indices)||{};
@@ -566,7 +572,10 @@ function render(){
   const expiryToday=(dow===2?"NIFTY":dow===4?"SENSEX":null);
   const engPnl={}; todays.forEach(t=>{engPnl[t.engine]=(engPnl[t.engine]||0)+(+t.pnl_inr||0)});
   const best=Object.entries(engPnl).sort((a,b)=>b[1]-a[1])[0];
-  $("marketBanner").innerHTML=
+  const _ist=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));
+  const _mins=_ist.getHours()*60+_ist.getMinutes();
+  const _open=_ist.getDay()>=1&&_ist.getDay()<=5&&_mins>=555&&_mins<=930;
+  $("marketBanner").innerHTML=(!_open?'<div class="banner">🔴 MARKET CLOSED — analysis resumes next session 09:15 IST</div>':"")+
     (bothWait?'<div class="banner" style="background:#3a2f10;border-color:#ffc53d;color:#ffd97a">🟡 NO-TRADE ZONE — market sideways, engines waiting for a clear trend</div>':"")+
     (expiryToday?'<div class="banner" style="margin-top:8px">⚠ '+expiryToday+' EXPIRY DAY — premium decays fast (theta), keep size small and targets quick</div>':"")+
     (best?'<div class="note" style="margin-top:8px">Best engine today: <b>'+best[0]+'</b> · '+fmt(best[1])+'</div>':"");

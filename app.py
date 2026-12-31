@@ -86,6 +86,18 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(503, {"error": "runner not started"})
             else:
                 self._json(200, RUNNER.analysis())
+        elif path == "/api/ai-insight":
+            # thambi (the AI agent) publishes insight.json to the
+            # algomuse-data branch; the dashboard reads it from GitHub.
+            import urllib.request
+            url = ("https://raw.githubusercontent.com/kjvigneshece/algomuse/"
+                   "algomuse-data/data/insight.json")
+            try:
+                with urllib.request.urlopen(url, timeout=10) as resp:
+                    self._send(200, resp.read())
+            except Exception:
+                self._json(200, {"insight": None,
+                                 "note": "AI agent has not published yet"})
         elif path == "/api/telegram":
             self._json(200, {
                 "connected": bool(os.environ.get("TELEGRAM_BOT_TOKEN")

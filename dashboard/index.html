@@ -213,6 +213,11 @@
   <section id="tab-ai" class="hidden">
     <h1>AI Analysis</h1>
     <p class="sub">Live trend, momentum and session-range pattern read for NIFTY and SENSEX, with a clear suggestion. This is a rule-based read of live data, not a guarantee — paper first.</p>
+    <div class="card" style="margin-bottom:14px">
+      <div class="label">🤖 thambi AI Agent Insight</div>
+      <div id="aiInsight" class="note" style="margin-top:8px;font-size:15px;line-height:1.7">Waiting for the AI agent's first analysis…</div>
+      <div class="note" id="aiInsightTime"></div>
+    </div>
     <div class="indices" id="aiCards"></div>
     <div class="card" style="margin-top:14px">
       <div class="label">Trade this suggestion</div>
@@ -300,13 +305,14 @@ $("modeLive").onclick=()=>alert("LIVE is locked. It unlocks only after the paper
 const sel=$("fEngine");
 ENGINES.forEach(e=>{const o=document.createElement("option");o.textContent=e.name;sel.appendChild(o);});
 
-let runner=null, trades=[], stats=null, engineFilter=null, consoleTag='', analysis=null, aiMode='paper';
+let runner=null, trades=[], stats=null, engineFilter=null, consoleTag='', analysis=null, aiMode='paper', insight=null;
 function filterEngine(name){engineFilter=name;render();}
 async function refresh(){
   try{ runner=await (await fetch("/api/runner")).json(); }catch(e){}
   try{ trades=await (await fetch("/api/trades")).json(); }catch(e){}
   try{ stats=await (await fetch("/api/stats")).json(); }catch(e){}
   try{ analysis=await (await fetch("/api/analysis")).json(); }catch(e){}
+  try{ insight=await (await fetch("/api/ai-insight")).json(); }catch(e){}
   render();
 }
 function render(){
@@ -482,6 +488,11 @@ function render(){
   $("consoleOut").textContent=ev.length?ev.join("\n"):
     "No events yet. Events appear here when the runner logs in, an engine fires, or an error occurs.";
 
+  if(insight&&insight.insight){
+    $("aiInsight").innerHTML=insight.insight.replace(/\n/g,"<br>");
+    $("aiInsightTime").textContent="Published "+(insight.published_at||"")+
+      " · Suggestion: "+(insight.suggestion||"—");
+  }
   const aiIdx=(analysis&&analysis.indices)||{};
   $("aiCards").innerHTML=["NIFTY","SENSEX"].map(name=>{
     const a=aiIdx[name]||{};
@@ -499,6 +510,10 @@ function render(){
         <div><div class="label">Range position</div><div class="val">${a.range_position_pct??"—"}%</div></div>
         <div><div class="label">Session high</div><div class="val">${a.session_high??"—"}</div></div>
         <div><div class="label">Session low</div><div class="val">${a.session_low??"—"}</div></div>
+        <div><div class="label">RSI (14)</div><div class="val">${a.indicators?.rsi??"—"}</div></div>
+        <div><div class="label">EMA trend</div><div class="val">${a.indicators?.ema_trend??"—"}</div></div>
+        <div><div class="label">VWAP</div><div class="val">${a.indicators?.vwap_proxy??"—"}</div></div>
+        <div><div class="label">Support / Resistance</div><div class="val">${a.indicators?.support??"—"} / ${a.indicators?.resistance??"—"}</div></div>
       </div>
       <ul class="ready">${(a.reasons||[]).map(r=>"<li>"+r+"</li>").join("")}</ul>
       ${a.suggested_contract?`<div class="note">Suggested ticker: <b>${a.suggested_contract.symbol}</b> (strike ${a.suggested_contract.strike}, expiry ${a.suggested_contract.expiry}, lot ${a.suggested_contract.lot_size})</div>`:""}

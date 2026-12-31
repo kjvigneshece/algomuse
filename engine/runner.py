@@ -307,6 +307,57 @@ class Runner:
                     self._open(engine, index, option_type)
                     break
 
+    def _indicators(self, index):
+        """RSI, EMA trend, session VWAP proxy, support/resistance."""
+        samples = self.samples[index]
+        if len(samples) < 10:
+            return {}
+        # 1-minute closes
+        closes = []
+        bucket = None
+        for ts, price in samples:
+            minute = int(ts // 60)
+            if bucket is None or minute != bucket[0]:
+                if bucket:
+                    closes.append(bucket[1])
+                bucket = [minute, price]
+            else:
+                bucket[1] = price
+        if bucket:
+            closes.append(bucket[1])
+        out = {"candles": len(closes)}
+        if len(closes) >= 15:
+            gains, losses = [], []
+            for a, b in zip(closes[-15:-1], closes[-14:]):
+                diff = b - a
+                gains.append(max(diff, 0))
+                losses.append(max(-diff, 0))
+            avg_loss = sum(losses) / len(losses)
+            out["rsi"] = round(100.0 if avg_loss == 0 else
+                               100 - 100 / (1 + (sum(gains) / len(gains)) / avg_loss), 1)
+        def ema(values, period):
+            k = 2 / (period + 1)
+            value = values[0]
+            for v in values[1:]:
+                value = v * k + value * (1 - k)
+            return value
+        if len(closes) >= 21:
+            out["ema9"] = round(ema(closes, 9), 2)
+            out["ema21"] = round(ema(closes, 21), 2)
+            out["ema_trend"] = "UP" if out["ema9"] > out["ema21"] else "DOWN"
+        prices = [price for _, price in samples]
+        out["vwap_proxy"] = round(sum(prices) / len(prices), 2)
+        spot = prices[-1]
+        out["vs_vwap_pct"] = round(100 * (spot - out["vwap_proxy"]) / out["vwap_proxy"], 3)
+        high, low = self.session[index]["high"], self.session[index]["low"]
+        if high and low:
+            pivot = (high + low + spot) / 3
+            out["pivot"] = round(pivot, 2)
+            out["resistance"] = round(2 * pivot - low, 2)
+            out["support"] = round(2 * pivot - high, 2)
+            out["range_pct"] = round(100 * (high - low) / spot, 3)
+        return out
+
     def analysis(self):
         """Rule-based market read from live samples. Honest, not a promise."""
         out = {"market_open": market_open(), "indices": {}}
@@ -337,6 +388,36 @@ class Runner:
                     reasons.append(f"{label} down {change:+.2f}%")
                 else:
                     reasons.append(f"{label} flat {change:+.2f}%")
+            ind = self._indicators(index)
+            if ind.get("ema_trend") == "UP":
+                score += 2
+                reasons.append(f"EMA9 above EMA21 (uptrend {ind['ema9']} > {ind['ema21']})")
+            elif ind.get("ema_trend") == "DOWN":
+                score -= 2
+                reasons.append(f"EMA9 below EMA21 (downtrend {ind['ema9']} < {ind['ema21']})")
+            rsi = ind.get("rsi")
+            if rsi is not None:
+                if rsi >= 70:
+                    score -= 1
+                    reasons.append(f"RSI {rsi} overbought, CE risky")
+                elif rsi <= 30:
+                    score += 1
+                    reasons.append(f"RSI {rsi} oversold, PE risky")
+                elif rsi > 55:
+                    score += 1
+                    reasons.append(f"RSI {rsi} bullish momentum")
+                elif rsi < 45:
+                    score -= 1
+                    reasons.append(f"RSI {rsi} bearish momentum")
+                else:
+                    reasons.append(f"RSI {rsi} neutral")
+            if ind.get("vs_vwap_pct") is not None:
+                if ind["vs_vwap_pct"] > 0.05:
+                    score += 1
+                    reasons.append(f"Above session VWAP {ind['vwap_proxy']} ({ind['vs_vwap_pct']:+.2f}%)")
+                elif ind["vs_vwap_pct"] < -0.05:
+                    score -= 1
+                    reasons.append(f"Below session VWAP {ind['vwap_proxy']} ({ind['vs_vwap_pct']:+.2f}%)")
             if range_pos is not None:
                 if range_pos >= 80:
                     score += 1
@@ -369,7 +450,8 @@ class Runner:
                 "bias": bias, "suggestion": suggestion,
                 "confidence": "HIGH" if abs(score) >= 5 else
                               "MEDIUM" if abs(score) >= 3 else "LOW",
-                "reasons": reasons, "suggested_contract": contract}
+                "reasons": reasons, "suggested_contract": contract,
+                "indicators": ind}
         return out
 
     def manual_buy(self, index, option_type, lots=1,

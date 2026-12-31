@@ -86,6 +86,19 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(503, {"error": "runner not started"})
             else:
                 self._json(200, RUNNER.analysis())
+        elif path == "/api/candles":
+            from urllib.parse import parse_qs
+            q = parse_qs(urlparse(self.path).query)
+            index = (q.get("index") or ["NIFTY"])[0].upper()
+            interval = (q.get("interval") or ["ONE_MINUTE"])[0]
+            if RUNNER is None or index not in ("NIFTY", "SENSEX", "BANKNIFTY"):
+                self._json(503, {"error": "runner not started or bad index"})
+            else:
+                try:
+                    self._json(200, {"index": index, "interval": interval,
+                                     "candles": RUNNER.candles(index, interval)})
+                except Exception as exc:
+                    self._json(502, {"error": str(exc)[:200]})
         elif path == "/api/ai-insight":
             # thambi (the AI agent) publishes insight.json to the
             # algomuse-data branch; the dashboard reads it from GitHub.

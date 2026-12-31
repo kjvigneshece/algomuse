@@ -518,6 +518,24 @@ class Runner:
         self.cfg["kill_switch"] = bool(on)
         self.log(f"KILL SWITCH {'ON - all engines stopped' if on else 'OFF'} by user")
 
+    def candles(self, index, interval="ONE_MINUTE"):
+        """Today's OHLC candles for the Graph tab, cached 60s."""
+        import time as _time
+        key = (index, interval)
+        cached = self._candle_cache.get(key)
+        if cached and _time.time() - cached[0] < 60:
+            return cached[1]
+        exchange, token = INDEX_TOKENS[index]
+        now = datetime.now(IST)
+        start = now.replace(hour=9, minute=15, second=0, microsecond=0)
+        if now < start:
+            start = start - timedelta(days=1)
+        rows = self.feed.candles(exchange, token, interval, start, now)
+        out = [{"time": r[0][11:16], "open": r[1], "high": r[2],
+                "low": r[3], "close": r[4]} for r in rows]
+        self._candle_cache[key] = (_time.time(), out)
+        return out
+
     def status(self):
         return {
             "running": self.running,

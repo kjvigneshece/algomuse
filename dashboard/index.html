@@ -1093,7 +1093,7 @@ document.addEventListener("DOMContentLoaded",()=>{
         '<a href="'+n.link+'" target="_blank" style="color:#e6edf3;font-weight:600;text-decoration:none">'+n.title+'</a>'+
         '<div class="note">'+n.source+' \u00b7 '+(n.time||"")+'</div></div>';}).join("")
       ||'<div class="note">No news right now.</div>';
-    window._newsTitles=(d.news||[]).map(n=>n.title);
+    window._newsTitles=(d.news||[]).map(n=>(n.time||"")+" — "+n.title);
     const all=(d.news||[]).map(n=>(n.title||"").toLowerCase()).join(" ");
     const bull=(all.match(/rally|surge|gain|rise|jump|bull|record/g)||[]).length;
     const bear=(all.match(/fall|drop|crash|plunge|decline|bear|selloff/g)||[]).length;

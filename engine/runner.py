@@ -56,6 +56,7 @@ class Runner:
         self.tick_count = 0
         self.last_error = None
         self.events = deque(maxlen=200)
+        self._candle_cache = {}
         self.log("Runner initialised — paper only, real orders locked")
         self.running = False
         self._instruments = None

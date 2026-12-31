@@ -44,6 +44,10 @@ class PaperEngine:
             return "STOP_LOSS"
         if current_premium >= levels["target"]:
             return "TARGET"
+        # Breakeven lock: once +15%, never give it all back.
+        if peak_premium >= entry_premium * 1.15 and \
+                current_premium <= entry_premium * 1.01:
+            return "BREAKEVEN_LOCK"
         trail_floor = peak_premium * (1 - self.trailing_stop_loss_pct / 100)
         if peak_premium > entry_premium and current_premium <= trail_floor:
             return "TRAILING_STOP"

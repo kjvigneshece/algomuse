@@ -133,7 +133,6 @@
 
   <!-- TRADES -->
   <section id="tab-trades" class="hidden">
-    <div class="card" style="text-align:center;font-weight:800;letter-spacing:.6px">PAPER TESTING ONLY — MULTI-STRATEGY ENGINE CONSOLE (SCANNER LIVE)</div>
     <h1 style="margin-top:18px">Intraday Strategy &amp; Trades Desk</h1>
     <p class="sub">Live open positions, per-engine scorecards, and completed intraday executions.</p>
 
@@ -161,14 +160,6 @@
       <div class="note" id="noToday">No trades closed today yet.</div>
     </div>
 
-    <div class="card" style="margin-top:14px">
-      <div class="label" id="historyTitle">Full Trade History (0)</div>
-      <div style="overflow-x:auto"><table><thead><tr>
-        <th>Date / Time</th><th>Strategy</th><th>Setup</th><th>Contract</th>
-        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Trade Value</th><th>Net PnL</th><th>Exit Reason</th>
-      </tr></thead><tbody id="historyRows"></tbody></table></div>
-      <button class="btn" style="margin-top:12px" onclick="exportCsv()">Download ledger CSV</button>
-    </div>
 
     <div class="card" style="margin-top:14px">
       <div class="label">Log a paper trade manually</div>
@@ -322,6 +313,14 @@
       <table><thead><tr><th>Date</th><th>Trades</th><th>Wins</th><th>Day PnL</th><th>Cumulative</th></tr></thead>
       <tbody id="dayRows"></tbody></table>
       <div class="note" id="noDays">No trading days logged yet.</div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="label" id="historyTitle">Full Trade History (0)</div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>Date / Time</th><th>Strategy</th><th>Setup</th><th>Contract</th>
+        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Trade Value</th><th>Net PnL</th><th>Exit Reason</th>
+      </tr></thead><tbody id="historyRows"></tbody></table></div>
+      <button class="btn" style="margin-top:12px" onclick="exportCsv()">Download ledger CSV</button>
     </div>
     <div class="card" style="margin-top:14px">
       <div class="label">Review criteria</div>
@@ -491,6 +490,7 @@ function render(){
     ["Today Win/Loss",wToday+"W / "+(fToday.length-wToday)+"L"+(fToday.length?" ("+wr(fToday)+"%)":"")],
     ["Overall Net PnL",fmt(sum(fAll))],
     ["Overall Profit Factor",pf(fAll)+" ("+fAll.length+" trades)"],
+    ["Overall Win Rate",fAll.length?wr(fAll)+"% ("+fAll.filter(t=>+t.pnl_inr>0).length+"W / "+fAll.filter(t=>+t.pnl_inr<=0).length+"L)":"—"],
   ].map(([l,v])=>`<div class="card"><div class="label">${l}</div><div class="big" style="font-size:24px">${v}</div></div>`).join("");
 
   const rowHtml=(t,first)=>{const pts=(parseFloat(t.exit_premium)-parseFloat(t.entry_premium)).toFixed(2);
@@ -581,7 +581,7 @@ function render(){
     (best?'<div class="note" style="margin-top:8px">Best engine today: <b>'+best[0]+'</b> · '+fmt(best[1])+'</div>':"");
   $("aiCards").innerHTML=["NIFTY","SENSEX"].map(name=>{
     const a=aiIdx[name]||{};
-    const sug=a.suggestion||"WAIT";
+    const sug=marketOpenNow()?(a.suggestion||"WAIT"):"MARKET CLOSED";
     const cls=sug==="BUY CE"?"pos":sug==="BUY PE"?"neg":"warn";
     return `<div class="card">
       <div class="index-head"><span class="name">${name}</span>

@@ -591,7 +591,7 @@ class Runner:
                 return _dt.strptime(x["expiry"] or "", "%d%b%Y")
             except Exception:
                 return _dt.max
-        out.sort(key=_exp)
+        out.sort(key=lambda x: (0 if not x["expiry"] else 1, _exp(x)))
         return out[:30]
 
     def candles_token(self, exchange, token, interval="ONE_MINUTE", days=1):

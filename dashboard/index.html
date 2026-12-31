@@ -65,6 +65,7 @@
     <button data-tab="trades">Trades</button>
     <button data-tab="broker">Broker</button>
     <button data-tab="console">Console</button>
+    <button data-tab="ai">AI Analysis</button>
     <button data-tab="telegram">Telegram</button>
     <button data-tab="reports">Reports</button>
     <button data-tab="clients">Clients</button>
@@ -184,7 +185,7 @@
   <!-- CONSOLE -->
   <section id="tab-console" class="hidden">
     <h1>Console</h1>
-    <p class="sub">Live execution state, market bias and the event log. Auto-refreshes every 30 seconds.</p>
+    <p class="sub">Live execution state, market bias and the event log. Auto-refreshes every 5 seconds.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap" id="consolePills"></div>
     <div class="indices" id="consoleIndices" style="margin-top:14px"></div>
     <div class="kpis" id="consoleStats" style="margin-top:14px"></div>
@@ -205,6 +206,31 @@
       <div class="label">System Health &amp; Emergency Controls</div>
       <div class="note" id="consoleHealth" style="margin:8px 0"></div>
       <button class="btn" style="background:#b42318" onclick="toggleKill()">⛔ Emergency flatten (kill switch)</button>
+    </div>
+  </section>
+
+  <!-- AI ANALYSIS -->
+  <section id="tab-ai" class="hidden">
+    <h1>AI Analysis</h1>
+    <p class="sub">Live trend, momentum and session-range pattern read for NIFTY and SENSEX, with a clear suggestion. This is a rule-based read of live data, not a guarantee — paper first.</p>
+    <div class="indices" id="aiCards"></div>
+    <div class="card" style="margin-top:14px">
+      <div class="label">Trade this suggestion</div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <div class="mode">
+          <button class="active" id="aiModePaper" onclick="aiMode='paper';renderAiMode()">PAPER</button>
+          <button disabled title="Live unlocks only after paper review passes">LIVE 🔒 LOCKED</button>
+        </div>
+        <select id="aiIndex"><option>NIFTY</option><option>SENSEX</option></select>
+        <select id="aiType"><option>CE</option><option>PE</option></select>
+        <label class="note">Lots <input id="aiLots" type="number" value="1" min="1" max="10" style="width:64px"></label>
+        <label class="note">SL % <input id="aiSl" type="number" value="25" min="5" max="80" style="width:64px"></label>
+        <label class="note">Target % <input id="aiTarget" type="number" value="50" min="5" max="300" style="width:72px"></label>
+        <button class="btn" style="background:#12805c" onclick="aiBuy()">BUY</button>
+        <button class="btn" style="background:#b42318" onclick="aiSell()">SELL / EXIT</button>
+      </div>
+      <div class="note" id="aiResult" style="margin-top:10px"></div>
+      <div class="note">Paper buy opens an ATM option position at the live premium. It auto-exits when your target or stop loss hits, at 3:20 PM square-off, or when you press SELL. LIVE stays locked until the paper system passes review (40+ trades, positive net PnL, profit factor at least 1.2).</div>
     </div>
   </section>
 
@@ -274,12 +300,13 @@ $("modeLive").onclick=()=>alert("LIVE is locked. It unlocks only after the paper
 const sel=$("fEngine");
 ENGINES.forEach(e=>{const o=document.createElement("option");o.textContent=e.name;sel.appendChild(o);});
 
-let runner=null, trades=[], stats=null, engineFilter=null, consoleTag='';
+let runner=null, trades=[], stats=null, engineFilter=null, consoleTag='', analysis=null, aiMode='paper';
 function filterEngine(name){engineFilter=name;render();}
 async function refresh(){
   try{ runner=await (await fetch("/api/runner")).json(); }catch(e){}
   try{ trades=await (await fetch("/api/trades")).json(); }catch(e){}
   try{ stats=await (await fetch("/api/stats")).json(); }catch(e){}
+  try{ analysis=await (await fetch("/api/analysis")).json(); }catch(e){}
   render();
 }
 function render(){
@@ -414,7 +441,7 @@ function render(){
     ["Portfolio Stream","PAPER ONLY","Positions exist in this system, not at the broker"],
     ["Signal Source","VALID","Index spot signals from Angel One quotes"],
     ["Instrument Master","AVAILABLE","NFO/BFO option contracts from scrip master"],
-    ["Request Guard","HEALTHY","60-second polling, well within API limits"],
+    ["Request Guard","HEALTHY","2-second polling, well within API limits"],
   ].map(([l,v,n])=>`<div class="card"><div class="label">${l}</div>
     <div class="big" style="font-size:20px">${v}</div><div class="note">${n}</div></div>`).join("");
   $("brokerStatus").innerHTML=`
@@ -453,6 +480,29 @@ function render(){
     x.toLowerCase().includes(f)&&(!consoleTag||x.includes("["+consoleTag+"]")||consoleTag==="TELEMETRY"&&!x.includes("[EXECUTION]")&&!x.includes("[RISK]")));
   $("consoleOut").textContent=ev.length?ev.join("\n"):
     "No events yet. Events appear here when the runner logs in, an engine fires, or an error occurs.";
+
+  const aiIdx=(analysis&&analysis.indices)||{};
+  $("aiCards").innerHTML=["NIFTY","SENSEX"].map(name=>{
+    const a=aiIdx[name]||{};
+    const sug=a.suggestion||"WAIT";
+    const cls=sug==="BUY CE"?"pos":sug==="BUY PE"?"neg":"warn";
+    return `<div class="card">
+      <div class="index-head"><span class="name">${name}</span>
+      <span class="price">${a.spot?a.spot.toLocaleString("en-IN",{minimumFractionDigits:2}):"—"}</span></div>
+      <div class="big ${cls}" style="font-size:26px">${sug}</div>
+      <div class="note">Bias: ${a.bias||"—"} · Score: ${a.score??"—"} · Confidence: ${a.confidence||"—"}</div>
+      <div class="mini">
+        <div><div class="label">1-min</div><div class="val">${a.change_1m_pct??"—"}%</div></div>
+        <div><div class="label">5-min</div><div class="val">${a.change_5m_pct??"—"}%</div></div>
+        <div><div class="label">15-min trend</div><div class="val">${a.change_15m_pct??"—"}%</div></div>
+        <div><div class="label">Range position</div><div class="val">${a.range_position_pct??"—"}%</div></div>
+        <div><div class="label">Session high</div><div class="val">${a.session_high??"—"}</div></div>
+        <div><div class="label">Session low</div><div class="val">${a.session_low??"—"}</div></div>
+      </div>
+      <ul class="ready">${(a.reasons||[]).map(r=>"<li>"+r+"</li>").join("")}</ul>
+      ${a.suggested_contract?`<div class="note">Suggested ticker: <b>${a.suggested_contract.symbol}</b> (strike ${a.suggested_contract.strike}, expiry ${a.suggested_contract.expiry}, lot ${a.suggested_contract.lot_size})</div>`:""}
+      ${sug!=="WAIT"?`<button class="btn" style="margin-top:10px" onclick="useSuggestion('${name}','${sug.split(" ")[1]}')">Use this suggestion</button>`:""}
+    </div>`;}).join("");
 
   $("riskNote").textContent="Max daily loss "+fmt(runner&&runner.max_daily_loss_inr||5000)+
     " · Square-off 3:20 PM · Kill switch "+(runner&&runner.kill_switch?"ON":"OFF");
@@ -531,7 +581,27 @@ setInterval(()=>{const n=new Date();
   $("clock").textContent=n.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",
     weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})+" IST · "+
     (runner&&runner.market_open?"Market OPEN":"Market CLOSED");},1000);
-refresh(); telegramStatus(); setInterval(refresh,30000);
+function renderAiMode(){$("aiModePaper").classList.toggle("active",aiMode==="paper");}
+function useSuggestion(index,type){$("aiIndex").value=index;$("aiType").value=type;
+  $("aiResult").textContent="Suggestion loaded: BUY "+index+" "+type+" in PAPER mode. Press BUY to open the paper position.";}
+async function aiBuy(){
+  const body={mode:aiMode,index:$("aiIndex").value,option_type:$("aiType").value,
+    lots:parseInt($("aiLots").value||1),stop_loss_pct:parseFloat($("aiSl").value||25),
+    target_pct:parseFloat($("aiTarget").value||50)};
+  const r=await (await fetch("/api/manual-buy",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json();
+  $("aiResult").textContent=r.ok?
+    "Paper BUY done: "+r.position.symbol+" @ "+r.position.entry+" · SL "+r.position.sl_premium+" · Target "+r.position.target_premium:
+    "Could not buy: "+(r.error||"unknown");
+  refresh();}
+async function aiSell(){
+  const r=await (await fetch("/api/manual-sell",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:"{}"})).json();
+  $("aiResult").textContent=r.ok?
+    "Paper SELL done. PnL "+fmt(r.trade.pnl_inr)+" ("+r.trade.exit_reason+")":
+    "Could not sell: "+(r.error||"unknown");
+  refresh();}
+refresh(); telegramStatus(); setInterval(refresh,5000);
 </script>
 </body>
 </html>

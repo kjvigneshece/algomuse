@@ -81,6 +81,11 @@ class Handler(BaseHTTPRequestHandler):
                                  "error": "runner not started (no credentials)"})
             else:
                 self._json(200, RUNNER.status())
+        elif path == "/api/analysis":
+            if RUNNER is None:
+                self._json(503, {"error": "runner not started"})
+            else:
+                self._json(200, RUNNER.analysis())
         elif path == "/api/telegram":
             self._json(200, {
                 "connected": bool(os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -96,7 +101,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path in ("/api/engines", "/api/kill-switch"):
+        if path in ("/api/engines", "/api/kill-switch",
+                    "/api/manual-buy", "/api/manual-sell"):
             if RUNNER is None:
                 return self._json(503, {"error": "runner not started"})
             length = int(self.headers.get("Content-Length", 0))
@@ -104,6 +110,19 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(length) or b"{}")
             except ValueError:
                 return self._json(400, {"error": "bad json"})
+            if path == "/api/manual-buy":
+                if body.get("mode") != "paper":
+                    return self._json(403, {"ok": False,
+                        "error": "LIVE is locked. Paper only until review passes."})
+                result = RUNNER.manual_buy(
+                    body.get("index", "NIFTY"), body.get("option_type", "CE"),
+                    lots=body.get("lots", 1),
+                    stop_loss_pct=body.get("stop_loss_pct", 25),
+                    target_pct=body.get("target_pct", 50))
+                return self._json(200 if result["ok"] else 400, result)
+            if path == "/api/manual-sell":
+                result = RUNNER.manual_sell()
+                return self._json(200 if result["ok"] else 400, result)
             if path == "/api/kill-switch":
                 RUNNER.set_kill_switch(bool(body.get("on")))
                 return self._json(200, {"kill_switch": bool(body.get("on"))})

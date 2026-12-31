@@ -20,7 +20,7 @@ TRADE_INDICES = ("NIFTY", "SENSEX")  # engines trade these; BankNifty is display
 COSTS_PER_TRADE = 50.0
 SETUPS = {"Legacy": "TREND_15MIN", "Champion": "MOMENTUM_5MIN",
           "Supreme": "RANGE_REJECTION", "Expiry Blast": "EXPIRY_BREAKOUT",
-          "Fire Bolt": "SPIKE_1MIN"}
+          "Fire Bolt": "SPIKE_1MIN", "AI Manual": "AI_ANALYSIS"}
 
 
 def ist_now():
@@ -38,6 +38,13 @@ class Runner:
         cfg = load_config()
         self.cfg = cfg
         self.engines = {e["name"]: PaperEngine(e) for e in cfg["engines"]}
+        self.engines["AI Manual"] = PaperEngine({
+            "name": "AI Manual", "enabled": False,
+            "role": "Manual trades from AI Analysis tab",
+            "entry_trigger": "User presses BUY", "index": ["NIFTY", "SENSEX"],
+            "stop_loss_pct": 25,
+            "target_pct": 50, "trailing_stop_loss_pct": 15,
+            "max_trades_per_day": 99})
         self.samples = {name: [] for name in INDEX_TOKENS}  # (ts, ltp)
         self.session = {name: {"high": None, "low": None} for name in INDEX_TOKENS}
         self.positions = {}  # engine name -> position dict
@@ -191,7 +198,8 @@ class Runner:
             "index": pos["index"], "contract": contract["symbol"],
             "strike": contract["strike"], "option_type": pos["option_type"],
             "entry_premium": pos["entry"], "exit_premium": exit_premium,
-            "lots": self.cfg["lot_size"], "lot_size": contract["lot_size"],
+            "lots": pos.get("lots", self.cfg["lot_size"]),
+            "lot_size": contract["lot_size"],
             "costs_inr": COSTS_PER_TRADE, "exit_reason": reason,
         })
         self.day_pnl += saved["pnl_inr"]
@@ -250,6 +258,99 @@ class Runner:
                     self._open(engine, index, option_type)
                     break
 
+    def analysis(self):
+        """Rule-based market read from live samples. Honest, not a promise."""
+        out = {"market_open": market_open(), "indices": {}}
+        for index in TRADE_INDICES:
+            spot = self.last_quotes.get(index)
+            if spot is None:
+                out["indices"][index] = {"spot": None, "bias": "NO DATA",
+                                         "suggestion": "WAIT", "score": 0,
+                                         "reasons": ["Waiting for live feed"]}
+                continue
+            c1 = self._change_pct(index, 1) or 0.0
+            c5 = self._change_pct(index, 5) or 0.0
+            c15 = self._change_pct(index, 15) or 0.0
+            high, low = self.session[index]["high"], self.session[index]["low"]
+            range_pos = None
+            if high and low and high > low:
+                range_pos = round(100 * (spot - low) / (high - low))
+            score = 0
+            reasons = []
+            for label, change, weight in (("15-min trend", c15, 3),
+                                          ("5-min momentum", c5, 2),
+                                          ("1-min move", c1, 1)):
+                if change > 0.05:
+                    score += weight
+                    reasons.append(f"{label} up {change:+.2f}%")
+                elif change < -0.05:
+                    score -= weight
+                    reasons.append(f"{label} down {change:+.2f}%")
+                else:
+                    reasons.append(f"{label} flat {change:+.2f}%")
+            if range_pos is not None:
+                if range_pos >= 80:
+                    score += 1
+                    reasons.append(f"Near session high ({range_pos}% of range)")
+                elif range_pos <= 20:
+                    score -= 1
+                    reasons.append(f"Near session low ({range_pos}% of range)")
+                else:
+                    reasons.append(f"Mid-range ({range_pos}% of session range)")
+            if score >= 3:
+                bias, suggestion = "BULLISH", "BUY CE"
+            elif score <= -3:
+                bias, suggestion = "BEARISH", "BUY PE"
+            else:
+                bias, suggestion = "NEUTRAL", "WAIT"
+            contract = None
+            if suggestion != "WAIT":
+                try:
+                    c = self.atm_option(index, spot, suggestion.split()[1])
+                    if c:
+                        contract = {"symbol": c["symbol"], "strike": c["strike"],
+                                    "expiry": c["expiry"], "lot_size": c["lot_size"]}
+                except Exception:
+                    contract = None
+            out["indices"][index] = {
+                "spot": spot, "change_1m_pct": round(c1, 3),
+                "change_5m_pct": round(c5, 3), "change_15m_pct": round(c15, 3),
+                "session_high": high, "session_low": low,
+                "range_position_pct": range_pos, "score": score,
+                "bias": bias, "suggestion": suggestion,
+                "confidence": "HIGH" if abs(score) >= 5 else
+                              "MEDIUM" if abs(score) >= 3 else "LOW",
+                "reasons": reasons, "suggested_contract": contract}
+        return out
+
+    def manual_buy(self, index, option_type, lots=1,
+                   stop_loss_pct=25, target_pct=50):
+        """Open a PAPER position from the AI Analysis tab. Live stays locked."""
+        if "AI Manual" in self.positions:
+            return {"ok": False, "error": "AI Manual position already open"}
+        spot = self.last_quotes.get(index)
+        if spot is None:
+            return {"ok": False, "error": "no live quote yet"}
+        engine = self.engines["AI Manual"]
+        engine.stop_loss_pct = float(stop_loss_pct)
+        engine.target_pct = float(target_pct)
+        before = len(self.positions)
+        self._open(engine, index, option_type)
+        if len(self.positions) == before:
+            return {"ok": False, "error": "could not open (no contract/premium)"}
+        pos = self.positions["AI Manual"]
+        pos["lots"] = int(lots)
+        self.log(f"[EXECUTION] AI Manual PAPER BUY {index} {option_type} "
+                 f"{pos['contract']['symbol']} @ {pos['entry']} x{lots} lot(s), "
+                 f"SL {stop_loss_pct}% target {target_pct}%")
+        return {"ok": True, "position": self.status()["open_positions"][-1]}
+
+    def manual_sell(self):
+        if "AI Manual" not in self.positions:
+            return {"ok": False, "error": "no AI Manual position open"}
+        saved = self._close(self.engines["AI Manual"], "MANUAL_SELL")
+        return {"ok": True, "trade": saved}
+
     def set_engine_enabled(self, name, enabled):
         engine = self.engines.get(name)
         if engine is None:
@@ -284,10 +385,10 @@ class Runner:
                  "expiry": p["contract"]["expiry"],
                  "option_type": p["option_type"], "entry": p["entry"],
                  "current": p.get("current"), "opened": p["opened"],
-                 "qty": p["contract"]["lot_size"] * self.cfg["lot_size"],
+                 "qty": p["contract"]["lot_size"] * p.get("lots", self.cfg["lot_size"]),
                  "sl_premium": round(p["entry"] * (1 - self.engines[p["engine"]].stop_loss_pct / 100), 2),
                  "target_premium": round(p["entry"] * (1 + self.engines[p["engine"]].target_pct / 100), 2),
-                 "floating_pnl": (round((p["current"] - p["entry"]) * p["contract"]["lot_size"] * self.cfg["lot_size"], 2)
+                 "floating_pnl": (round((p["current"] - p["entry"]) * p["contract"]["lot_size"] * p.get("lots", self.cfg["lot_size"]), 2)
                                   if p.get("current") else None)}
                 for p in self.positions.values()],
             "engines": {name: {"enabled": e.enabled,
@@ -298,7 +399,7 @@ class Runner:
             "events": list(self.events)[-80:],
         }
 
-    def run_forever(self, poll_seconds=60):
+    def run_forever(self, poll_seconds=2):
         self.running = True
         while True:
             try:
@@ -312,6 +413,10 @@ class Runner:
                 self.last_error = str(exc)[:300]
                 self.log(f"[RISK] ERROR: {self.last_error}")
                 self.feed.jwt = None
+                # Back off on rate limits instead of hammering the API.
+                if "429" in self.last_error or "rate" in self.last_error.lower():
+                    time.sleep(30)
+                    continue
             time.sleep(poll_seconds)
 
 

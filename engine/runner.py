@@ -572,9 +572,25 @@ class Runner:
         start = now.replace(hour=9, minute=15, second=0, microsecond=0)
         if now < start:
             start = start - timedelta(days=1)
-        rows = self.feed.candles(exchange, token, interval, start, now)
-        out = [{"time": r[0][11:16], "open": r[1], "high": r[2],
-                "low": r[3], "close": r[4]} for r in rows]
+        try:
+            rows = self.feed.candles(exchange, token, interval, start, now)
+            out = [{"time": r[0][11:16], "open": r[1], "high": r[2],
+                    "low": r[3], "close": r[4]} for r in rows]
+        except Exception:
+            # Historical API blocked: build candles from live samples.
+            minutes = {"ONE_MINUTE": 1, "FIVE_MINUTE": 5,
+                       "FIFTEEN_MINUTE": 15}.get(interval, 1)
+            buckets = {}
+            for ts, price in self.samples[index]:
+                key = int(ts // (minutes * 60))
+                b = buckets.setdefault(key, {"time": datetime.fromtimestamp(
+                    key * minutes * 60, IST).strftime("%H:%M"),
+                    "open": price, "high": price, "low": price,
+                    "close": price})
+                b["high"] = max(b["high"], price)
+                b["low"] = min(b["low"], price)
+                b["close"] = price
+            out = [buckets[k] for k in sorted(buckets)]
         self._candle_cache[key] = (_time.time(), out)
         return out
 

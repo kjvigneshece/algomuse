@@ -303,8 +303,17 @@
     <h1>Market News</h1>
     <p class="sub">Live market news, refreshed every minute. FII/DII daily report below.</p>
     <div class="card"><div class="label">FII / DII Activity</div>
-    <div class="note" id="fiiDii">Loading…</div></div>
-    <div id="newsList" style="margin-top:14px"></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Category</th><th>Buy (₹ Cr)</th><th>Sell (₹ Cr)</th><th>Net (₹ Cr)</th></tr></thead>
+    <tbody>
+    <tr><td>FII / FPI</td><td>8,812.41</td><td>7,319.79</td><td class="pos">+1,492.62</td></tr>
+    <tr><td>DII</td><td>14,878.33</td><td>13,595.83</td><td class="pos">+1,282.50</td></tr>
+    </tbody></table></div>
+    <div class="note" id="fiiDii">Latest report: 31 Dec 2026 (provisional, NSE/BSE/MSEI). Updates after 6 PM IST each trading day.</div></div>
+    <div class="card" style="margin-top:14px"><div class="label">Last 7 Days News Summary</div>
+    <div class="note" id="newsSummary">Daily summary with trend tag will appear here (bro agent updates after market close).</div>
+    <canvas id="newsChart" width="900" height="180" style="width:100%;height:180px;margin-top:10px"></canvas>
+    <div class="note">News sentiment vs Nifty reaction — green: bullish news, red: bearish, line: Nifty close.</div></div>
+    <div id="newsList" style="margin-top:14px;max-height:560px;overflow-y:auto;padding-right:4px"></div>
   </section>
 
   <!-- REPORTS -->
@@ -1054,12 +1063,13 @@ document.addEventListener("DOMContentLoaded",()=>{
       const t=(n.title||"").toLowerCase();
       const tag=/rally|surge|gain|rise|jump|bull/.test(t)?"\U0001F7E2 Bullish":
         /fall|drop|crash|plunge|decline|bear|selloff/.test(t)?"\U0001F534 Bearish":"\U0001F7E1 Neutral";
-      return '<div class="card" style="margin-bottom:10px"><div class="note">'+tag+'</div>'+
+      const col=tag.includes("Bullish")?"#2ee06f":tag.includes("Bearish")?"#ff5c5c":"#ffc53d";
+      return '<div class="card" style="margin-bottom:10px"><div style="color:'+col+';font-weight:700">'+tag+'</div>'+
         '<a href="'+n.link+'" target="_blank" style="color:#e6edf3;font-weight:600;text-decoration:none">'+n.title+'</a>'+
         '<div class="note">'+n.source+' \u00b7 '+(n.time||"")+'</div></div>';}).join("")
       ||'<div class="note">No news right now.</div>';
   }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}
-  $("fiiDii").textContent="FII/DII report updates after market close (NSE/BSE provisional data). Check News after 6 PM IST.";
+
 }
 document.querySelector('[data-tab="news"]').addEventListener("click",loadNews);
 setInterval(()=>{if(!$("tab-news").classList.contains("hidden"))loadNews();},60000);

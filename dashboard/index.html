@@ -227,7 +227,7 @@
         <label class="note">SL % <input id="aiSl" type="number" value="25" min="5" max="80" style="width:64px"></label>
         <label class="note">Target % <input id="aiTarget" type="number" value="50" min="5" max="300" style="width:72px"></label>
         <button class="btn" style="background:#12805c" onclick="aiBuy()">BUY</button>
-        <button class="btn" style="background:#b42318" onclick="aiSell()">SELL / EXIT</button>
+        <button class="btn" style="background:#b42318" onclick="aiSell()">SELL / EXIT (selected index)</button>
       </div>
       <div class="note" id="aiResult" style="margin-top:10px"></div>
       <div class="note">Paper buy opens an ATM option position at the live premium. It auto-exits when your target or stop loss hits, at 3:20 PM square-off, or when you press SELL. LIVE stays locked until the paper system passes review (40+ trades, positive net PnL, profit factor at least 1.2).</div>
@@ -442,6 +442,7 @@ function render(){
     ["Signal Source","VALID","Index spot signals from Angel One quotes"],
     ["Instrument Master","AVAILABLE","NFO/BFO option contracts from scrip master"],
     ["Request Guard","HEALTHY","2-second polling, well within API limits"],
+    ["Data Persistence",runner&&runner.durable?"DURABLE":"NOT SET","History and open positions survive redeploys when GITHUB_TOKEN is set"],
   ].map(([l,v,n])=>`<div class="card"><div class="label">${l}</div>
     <div class="big" style="font-size:20px">${v}</div><div class="note">${n}</div></div>`).join("");
   $("brokerStatus").innerHTML=`
@@ -596,7 +597,7 @@ async function aiBuy(){
   refresh();}
 async function aiSell(){
   const r=await (await fetch("/api/manual-sell",{method:"POST",
-    headers:{"Content-Type":"application/json"},body:"{}"})).json();
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({index:$("aiIndex").value})})).json();
   $("aiResult").textContent=r.ok?
     "Paper SELL done. PnL "+fmt(r.trade.pnl_inr)+" ("+r.trade.exit_reason+")":
     "Could not sell: "+(r.error||"unknown");

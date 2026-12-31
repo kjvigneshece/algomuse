@@ -93,9 +93,10 @@ class Handler(BaseHTTPRequestHandler):
                 "bot_token_set": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
                 "chat_id_set": bool(os.environ.get("TELEGRAM_CHAT_ID"))})
         elif path == "/api/health":
+            from engine.persistence import persistence_status
             self._json(200, {"ok": True, "paper_only": True,
                              "real_orders_locked": True,
-                             "data_feed": "waiting"})
+                             "persistence": persistence_status()})
         else:
             self._json(404, {"error": "not found"})
 
@@ -121,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
                     target_pct=body.get("target_pct", 50))
                 return self._json(200 if result["ok"] else 400, result)
             if path == "/api/manual-sell":
-                result = RUNNER.manual_sell()
+                result = RUNNER.manual_sell(body.get("index"))
                 return self._json(200 if result["ok"] else 400, result)
             if path == "/api/kill-switch":
                 RUNNER.set_kill_switch(bool(body.get("on")))

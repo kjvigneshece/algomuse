@@ -131,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path in ("/api/engines", "/api/kill-switch",
-                    "/api/manual-buy", "/api/manual-sell", "/api/risk", "/api/reset-day", "/api/flatten"):
+                    "/api/manual-buy", "/api/manual-sell", "/api/risk", "/api/reset-day", "/api/flatten", "/api/insight-agent"):
             if RUNNER is None:
                 return self._json(503, {"error": "runner not started"})
             length = int(self.headers.get("Content-Length", 0))
@@ -152,6 +152,17 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/manual-sell":
                 result = RUNNER.manual_sell(body.get("index"))
                 return self._json(200 if result["ok"] else 400, result)
+            if path == "/api/insight-agent":
+                expected = os.environ.get("INSIGHT_SECRET", "")
+                if not expected or self.headers.get("X-Insight-Secret") != expected:
+                    return self._json(403, {"ok": False, "error": "bad secret"})
+                from engine.persistence import save_insight
+                RUNNER.latest_insight = {
+                    "insight": str(body.get("insight", ""))[:500],
+                    "suggestion": str(body.get("suggestion", "WAIT")),
+                    "published_at": str(body.get("published_at", ""))}
+                save_insight(RUNNER.latest_insight)
+                return self._json(200, {"ok": True})
             if path == "/api/flatten":
                 return self._json(200, RUNNER.flatten())
             if path == "/api/reset-day":

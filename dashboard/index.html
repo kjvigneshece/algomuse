@@ -280,10 +280,10 @@
       </div>
       <input type="checkbox" id="indEma" checked style="display:none"><input type="checkbox" id="indVwap" checked style="display:none"><input type="checkbox" id="indRsi" checked style="display:none"><div id="tvChart" style="height:560px;margin-top:10px"></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">
-<button class="btn" onclick="setTf('ONE_MINUTE')">1m</button>
-<button class="btn" onclick="setTf('FIVE_MINUTE')">5m</button>
-<button class="btn" onclick="setTf('FIFTEEN_MINUTE')">15m</button>
-<button class="btn" onclick="setTf('ONE_HOUR')">1h</button>
+<button class="btn tfBtn2" onclick="setTf('ONE_MINUTE')">1m</button>
+<button class="btn tfBtn2" onclick="setTf('FIVE_MINUTE')">5m</button>
+<button class="btn tfBtn2" onclick="setTf('FIFTEEN_MINUTE')">15m</button>
+<button class="btn tfBtn2" onclick="setTf('ONE_HOUR')">1h</button>
 <button class="btn" onclick="loadGraph()" title="ORB indicator">fx ORB</button>
 <button class="btn" onclick="document.getElementById('lwChart').requestFullscreen&&document.getElementById('lwChart').requestFullscreen()" title="Fullscreen">▦</button>
 <button class="btn" onclick="drawTool='hline'" title="Horizontal line">―</button>
@@ -731,6 +731,7 @@ async function aiSell(){
 
 let graphCandles=[],graphView=null,graphDays=1,graphPriceScale=1;
 function setTf(iv){$("graphInterval").value=iv;
+  document.querySelectorAll(".tfBtn2").forEach(b=>b.style.opacity=b.textContent===iv.replace("ONE_MINUTE","1m").replace("FIVE_MINUTE","5m").replace("FIFTEEN_MINUTE","15m").replace("ONE_HOUR","1h")?1:.45);
   graphDays=iv==="ONE_MINUTE"?1:iv==="FIVE_MINUTE"?7:30;
   graphView=null;graphPriceScale=1;
   document.querySelectorAll('.tfBtn').forEach(b=>
@@ -1027,7 +1028,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const i=Math.floor((e.clientX-r.left)/r.width*cv.width/((cv.width-70)/vis));
     if(i>=0&&i<vis)drawGraph(i);
   });
-  document.querySelector('[data-tab="graph"]').addEventListener("click",loadGraph);
+  document.querySelector('[data-tab="graph"]').addEventListener("click",()=>setTimeout(loadGraph,300));
 });
 
 refresh(); telegramStatus(); setInterval(refresh,5000);

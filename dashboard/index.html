@@ -280,7 +280,7 @@
         <span class="note" id="graphInfo" style="display:none"></span>
       </div>
       <input type="checkbox" id="indEma" checked style="display:none"><input type="checkbox" id="indVwap" checked style="display:none"><input type="checkbox" id="indRsi" checked style="display:none"><div id="tvChart" style="height:560px;margin-top:10px"></div>
-      <canvas id="graphCanvas" width="1100" height="520"
+      <div id="lwChart" style="height:520px;background:#000;border-radius:10px"></div><canvas id="graphCanvas" style="display:none" data-old=" width="1100" height="520"
         style="display:none;width:100%;height:520px;margin-top:10px;background:#0a1626;border-radius:8px;touch-action:none;cursor:grab"></canvas>
       <div class="note" id="graphOhlc" style="margin-top:6px"></div>
       <div id="graphPattern" style="margin-top:8px;font-size:15px"></div>
@@ -732,7 +732,7 @@ function loadTv(){
   const tvIv=iv==="ONE_MINUTE"?"1":iv==="FIVE_MINUTE"?"5":
     iv==="FIFTEEN_MINUTE"?"15":"60";
   const make=()=>new TradingView.widget({
-    autosize:true,symbol:tvSym,interval:tvIv,timezone:"Asia/Kolkata",
+    autosize:true,symbol:tvSym,interval:"D",timezone:"Asia/Kolkata",
     theme:"dark",style:"1",locale:"en",toolbar_bg:"#0a1626",
     enable_publishing:false,allow_symbol_change:true,
     hide_side_toolbar:false,withdateranges:true,details:true,
@@ -745,12 +745,45 @@ function loadTv(){
   sc.onload=make;
   document.head.appendChild(sc);
 }
+let lwChart=null;
+function renderLw(cs){
+  const el=$("lwChart"); if(!el||!cs.length)return;
+  const draw=()=>{
+    if(lwChart){lwChart.remove();lwChart=null;}
+    lwChart=LightweightCharts.createChart(el,{height:520,
+      layout:{background:{color:"#000"},textColor:"#d1d4dc"},
+      grid:{vertLines:{color:"#1e222d"},horzLines:{color:"#1e222d"}},
+      timeScale:{timeVisible:true,secondsVisible:false},
+      rightPriceScale:{borderColor:"#2a2e39"}});
+    const ser=lwChart.addCandlestickSeries({upColor:"#089981",
+      downColor:"#f23645",borderVisible:false,
+      wickUpColor:"#089981",wickDownColor:"#f23645"});
+    const yr=new Date().getFullYear();
+    const data=cs.map(c=>({time:Math.floor(new Date(yr+"-"+c.time.replace(" ","T")+":00+05:30").getTime()/1000),
+      open:c.open,high:c.high,low:c.low,close:c.close}))
+      .filter((c,i,a)=>i===0||c.time>a[i-1].time);
+    ser.setData(data);
+    const day=cs[cs.length-1].time.slice(0,5);
+    const orb=cs.filter(c=>c.time.startsWith(day)&&
+      c.time.slice(6)>="09:15"&&c.time.slice(6)<"09:30");
+    if(orb.length){
+      ser.createPriceLine({price:Math.max(...orb.map(c=>c.high)),
+        color:"#089981",lineWidth:2,lineStyle:2,axisLabelVisible:true,
+        title:"15m High"});
+      ser.createPriceLine({price:Math.min(...orb.map(c=>c.low)),
+        color:"#f23645",lineWidth:2,lineStyle:2,axisLabelVisible:true,
+        title:"15m Low"});}
+    lwChart.timeScale().fitContent();};
+  if(window.LightweightCharts){draw();return;}
+  const sc=document.createElement("script");
+  sc.src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js";
+  sc.onload=draw;document.head.appendChild(sc);}
 let chartMode="nifty";
 function setChartMode(m){chartMode=m;
   $("chartNiftyBtn").style.opacity=m==="nifty"?1:.45;
   $("chartTvBtn").style.opacity=m==="tv"?1:.45;
   $("tvChart").style.display=m==="tv"?"block":"none";
-  $("graphCanvas").style.display=m==="nifty"?"block":"none";
+  $("lwChart").style.display=m==="nifty"?"block":"none";
   loadGraph();}
 async function loadGraph(){
   if(chartMode==="tv")loadTv();

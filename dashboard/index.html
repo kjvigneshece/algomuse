@@ -142,7 +142,7 @@
   <!-- CONSOLE -->
   <section id="tab-console" class="hidden">
     <h1>Console</h1>
-    <p class="sub">Runner status, exactly as the system reports it.</p>
+    <p class="sub">Live event log: logins, signals, paper entries and exits, errors. Auto-refreshes every 30 seconds.</p>
     <pre id="consoleOut">Loading…</pre>
   </section>
 
@@ -274,7 +274,9 @@ function render(){
     <li><span class="dot ${feedOk?"":"amber"}"></span>Angel One SmartAPI ${feedOk?"connected":"waiting"}</li>
     <li><span class="dot"></span>Market data only — no order code</li>
     <li><span class="dot red"></span>Real orders locked</li>`;
-  $("consoleOut").textContent=JSON.stringify(runner,null,2);
+  const ev=(runner&&runner.events)||[];
+  $("consoleOut").textContent=ev.length?ev.join("\n"):
+    "No events yet. Events appear here when the runner logs in, an engine fires, or an error occurs.";
 
   const s=stats||{};
   $("reportKpis").innerHTML=[

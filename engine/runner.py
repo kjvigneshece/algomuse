@@ -5,6 +5,7 @@ in data/ledger.csv. Rules are the basic draft logic from config.json;
 they are unproven and exist to be measured honestly on paper.
 """
 
+from collections import deque
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -42,8 +43,14 @@ class Runner:
         self.last_quotes = {}
         self.last_tick_at = None
         self.last_error = None
+        self.events = deque(maxlen=200)
+        self.log("Runner initialised — paper only, real orders locked")
         self.running = False
         self._instruments = None
+
+    def log(self, message):
+        stamp = ist_now().strftime("%H:%M:%S")
+        self.events.append(f"[{stamp}] {message}")
 
     # --- instruments -------------------------------------------------
     def atm_option(self, index, spot, option_type):
@@ -158,6 +165,8 @@ class Runner:
         if premium <= 0:
             return
         engine.trades_today += 1
+        self.log(f"{engine.name} SIGNAL {index} {option_type} — paper entry "
+                 f"{contract['symbol']} @ {entry}")
         self.positions[engine.name] = {
             "engine": engine.name, "index": index, "contract": contract,
             "option_type": option_type, "entry": premium, "peak": premium,
@@ -180,6 +189,8 @@ class Runner:
             "costs_inr": COSTS_PER_TRADE, "exit_reason": reason,
         })
         self.day_pnl += saved["pnl_inr"]
+        self.log(f"{engine.name} EXIT {pos['index']} {pos['option_type']} "
+                 f"@ {exit_premium} ({reason}) PnL {saved['pnl_inr']}")
         return saved
 
     def tick(self):
@@ -251,6 +262,7 @@ class Runner:
                                "max_trades_per_day": e.max_trades_per_day}
                         for name, e in self.engines.items()},
             "last_error": self.last_error,
+            "events": list(self.events)[-80:],
         }
 
     def run_forever(self, poll_seconds=60):
@@ -260,10 +272,12 @@ class Runner:
                 if market_open():
                     if not self.feed.jwt:
                         self.feed.login()
+                        self.log("Angel One login OK - market data connected")
                     self.tick()
                     self.last_error = None
             except Exception as exc:  # keep the runner alive, report honestly
                 self.last_error = str(exc)[:300]
+                self.log(f"ERROR: {self.last_error}")
                 self.feed.jwt = None
             time.sleep(poll_seconds)
 

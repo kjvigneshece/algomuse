@@ -116,6 +116,21 @@ class Handler(BaseHTTPRequestHandler):
                     (q.get("token") or [""])[0])})
             except Exception as exc:
                 self._json(502, {"error": str(exc)[:200]})
+        elif path == "/api/news":
+            import urllib.request, xml.etree.ElementTree as ET
+            items = []
+            for url, src in [
+                ("https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", "Economic Times"),
+                ("https://www.livemint.com/rss/markets", "Mint")]:
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                    root = ET.fromstring(urllib.request.urlopen(req, timeout=15).read())
+                    for it in root.iter("item"):
+                        items.append({"title": it.findtext("title"), "link": it.findtext("link"),
+                                      "time": it.findtext("pubDate"), "source": src})
+                except Exception:
+                    pass
+            self._json(200, {"news": items[:40]})
         elif path == "/api/ai-insight":
             if RUNNER is not None and RUNNER.latest_insight:
                 return self._json(200, RUNNER.latest_insight)

@@ -1088,7 +1088,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 }
 document.querySelector('[data-tab="news"]').addEventListener("click",()=>{loadNews();
-  fetch("https://raw.githubusercontent.com/kjvigneshece/algomuse/algomuse-data/data/news-summary.json")
+  fetch("https://raw.githubusercontent.com/kjvigneshece/algomuse/algomuse-data/data/news-summary.json?t="+Date.now())
    .then(r=>r.json()).then(d=>{if(d.summary)$("newsSummary").innerHTML=d.summary;}).catch(()=>{});});
 setInterval(()=>{if(!$("tab-news").classList.contains("hidden"))loadNews();},60000);
 document.querySelector('[data-tab="graph"]').addEventListener("click",()=>setTimeout(loadGraph,300));

@@ -81,6 +81,12 @@ class Handler(BaseHTTPRequestHandler):
                                  "error": "runner not started (no credentials)"})
             else:
                 self._json(200, RUNNER.status())
+        elif path == "/api/telegram":
+            self._json(200, {
+                "connected": bool(os.environ.get("TELEGRAM_BOT_TOKEN")
+                                  and os.environ.get("TELEGRAM_CHAT_ID")),
+                "bot_token_set": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
+                "chat_id_set": bool(os.environ.get("TELEGRAM_CHAT_ID"))})
         elif path == "/api/health":
             self._json(200, {"ok": True, "paper_only": True,
                              "real_orders_locked": True,
@@ -90,6 +96,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if path in ("/api/engines", "/api/kill-switch"):
+            if RUNNER is None:
+                return self._json(503, {"error": "runner not started"})
+            length = int(self.headers.get("Content-Length", 0))
+            try:
+                body = json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                return self._json(400, {"error": "bad json"})
+            if path == "/api/kill-switch":
+                RUNNER.set_kill_switch(bool(body.get("on")))
+                return self._json(200, {"kill_switch": bool(body.get("on"))})
+            ok = RUNNER.set_engine_enabled(body.get("name"),
+                                           bool(body.get("enabled")))
+            return self._json(200 if ok else 404,
+                              {"ok": ok, "name": body.get("name"),
+                               "enabled": bool(body.get("enabled"))})
         if path != "/api/trades":
             return self._json(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length", 0))

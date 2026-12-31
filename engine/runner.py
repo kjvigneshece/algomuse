@@ -5,6 +5,7 @@ in data/ledger.csv. Rules are the basic draft logic from config.json;
 they are unproven and exist to be measured honestly on paper.
 """
 
+from collections import deque
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -13,7 +14,9 @@ from engine.engines import PaperEngine, load_config
 from engine.paper_ledger import log_trade
 
 IST = timezone(timedelta(hours=5, minutes=30))
-INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "SENSEX": ("BSE", "99919000")}
+INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"),
+                "SENSEX": ("BSE", "99919000")}
+TRADE_INDICES = ("NIFTY", "SENSEX")  # engines trade these; BankNifty is display-only for now
 COSTS_PER_TRADE = 50.0
 
 
@@ -38,9 +41,16 @@ class Runner:
         self.day_pnl = 0.0
         self.day = None
         self.last_quotes = {}
+        self.last_tick_at = None
         self.last_error = None
+        self.events = deque(maxlen=200)
+        self.log("Runner initialised — paper only, real orders locked")
         self.running = False
         self._instruments = None
+
+    def log(self, message):
+        stamp = ist_now().strftime("%H:%M:%S")
+        self.events.append(f"[{stamp}] {message}")
 
     # --- instruments -------------------------------------------------
     def atm_option(self, index, spot, option_type):
@@ -155,6 +165,8 @@ class Runner:
         if premium <= 0:
             return
         engine.trades_today += 1
+        self.log(f"{engine.name} SIGNAL {index} {option_type} — paper entry "
+                 f"{contract['symbol']} @ {entry}")
         self.positions[engine.name] = {
             "engine": engine.name, "index": index, "contract": contract,
             "option_type": option_type, "entry": premium, "peak": premium,
@@ -177,6 +189,8 @@ class Runner:
             "costs_inr": COSTS_PER_TRADE, "exit_reason": reason,
         })
         self.day_pnl += saved["pnl_inr"]
+        self.log(f"{engine.name} EXIT {pos['index']} {pos['option_type']} "
+                 f"@ {exit_premium} ({reason}) PnL {saved['pnl_inr']}")
         return saved
 
     def tick(self):
@@ -195,6 +209,7 @@ class Runner:
                 if row.get("symbolToken") == token:
                     ltp = float(row["ltp"])
                     self.last_quotes[name] = ltp
+                    self.last_tick_at = time.time()
                     self.samples[name].append((time.time(), ltp))
                     self.samples[name] = self.samples[name][-2000:]
                     s = self.session[name]
@@ -220,11 +235,23 @@ class Runner:
                 continue
             if kill or square_off or not engine.can_trade():
                 continue
-            for index in INDEX_TOKENS:
+            for index in TRADE_INDICES:
                 option_type = self.signal(engine.name, index)
                 if option_type:
                     self._open(engine, index, option_type)
                     break
+
+    def set_engine_enabled(self, name, enabled):
+        engine = self.engines.get(name)
+        if engine is None:
+            return False
+        engine.enabled = bool(enabled)
+        self.log(f"{name} {'ENABLED' if enabled else 'DISABLED'} by user")
+        return True
+
+    def set_kill_switch(self, on):
+        self.cfg["kill_switch"] = bool(on)
+        self.log(f"KILL SWITCH {'ON - all engines stopped' if on else 'OFF'} by user")
 
     def status(self):
         return {
@@ -233,7 +260,13 @@ class Runner:
             "paper_only": True,
             "real_orders_locked": True,
             "last_quotes": self.last_quotes,
+            "tick_age_seconds": (round(time.time() - self.last_tick_at, 1)
+                                 if self.last_tick_at else None),
             "day_pnl_inr": round(self.day_pnl, 2),
+            "kill_switch": bool(self.cfg.get("kill_switch")),
+            "max_daily_loss_inr": self.cfg.get("max_daily_loss_inr"),
+            "session": {k: {"high": v["high"], "low": v["low"]}
+                        for k, v in self.session.items()},
             "open_positions": [
                 {"engine": p["engine"], "index": p["index"],
                  "symbol": p["contract"]["symbol"],
@@ -245,6 +278,7 @@ class Runner:
                                "max_trades_per_day": e.max_trades_per_day}
                         for name, e in self.engines.items()},
             "last_error": self.last_error,
+            "events": list(self.events)[-80:],
         }
 
     def run_forever(self, poll_seconds=60):
@@ -254,10 +288,12 @@ class Runner:
                 if market_open():
                     if not self.feed.jwt:
                         self.feed.login()
+                        self.log("Angel One login OK - market data connected")
                     self.tick()
                     self.last_error = None
             except Exception as exc:  # keep the runner alive, report honestly
                 self.last_error = str(exc)[:300]
+                self.log(f"ERROR: {self.last_error}")
                 self.feed.jwt = None
             time.sleep(poll_seconds)
 

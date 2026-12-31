@@ -13,7 +13,9 @@ from engine.engines import PaperEngine, load_config
 from engine.paper_ledger import log_trade
 
 IST = timezone(timedelta(hours=5, minutes=30))
-INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "SENSEX": ("BSE", "99919000")}
+INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"),
+                "SENSEX": ("BSE", "99919000")}
+TRADE_INDICES = ("NIFTY", "SENSEX")  # engines trade these; BankNifty is display-only for now
 COSTS_PER_TRADE = 50.0
 
 
@@ -38,6 +40,7 @@ class Runner:
         self.day_pnl = 0.0
         self.day = None
         self.last_quotes = {}
+        self.last_tick_at = None
         self.last_error = None
         self.running = False
         self._instruments = None
@@ -195,6 +198,7 @@ class Runner:
                 if row.get("symbolToken") == token:
                     ltp = float(row["ltp"])
                     self.last_quotes[name] = ltp
+                    self.last_tick_at = time.time()
                     self.samples[name].append((time.time(), ltp))
                     self.samples[name] = self.samples[name][-2000:]
                     s = self.session[name]
@@ -220,7 +224,7 @@ class Runner:
                 continue
             if kill or square_off or not engine.can_trade():
                 continue
-            for index in INDEX_TOKENS:
+            for index in TRADE_INDICES:
                 option_type = self.signal(engine.name, index)
                 if option_type:
                     self._open(engine, index, option_type)
@@ -233,6 +237,8 @@ class Runner:
             "paper_only": True,
             "real_orders_locked": True,
             "last_quotes": self.last_quotes,
+            "tick_age_seconds": (round(time.time() - self.last_tick_at, 1)
+                                 if self.last_tick_at else None),
             "day_pnl_inr": round(self.day_pnl, 2),
             "open_positions": [
                 {"engine": p["engine"], "index": p["index"],

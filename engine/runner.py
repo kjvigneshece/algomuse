@@ -624,6 +624,9 @@ class Runner:
                  "qty": p["contract"]["lot_size"] * p.get("lots", self.cfg["lot_size"]),
                  "sl_premium": round(p["entry"] * (1 - self.engines[p["engine"]].stop_loss_pct / 100), 2),
                  "target_premium": round(p["entry"] * (1 + self.engines[p["engine"]].target_pct / 100), 2),
+                 "trade_value_inr": round(p["entry"] * p["contract"]["lot_size"] * p.get("lots", self.cfg["lot_size"]), 2),
+                 "current_value_inr": (round(p["current"] * p["contract"]["lot_size"] * p.get("lots", self.cfg["lot_size"]), 2)
+                                       if p.get("current") else None),
                  "floating_pnl": (round((p["current"] - p["entry"]) * p["contract"]["lot_size"] * p.get("lots", self.cfg["lot_size"]), 2)
                                   if p.get("current") else None)}
                 for p in self.positions.values()],

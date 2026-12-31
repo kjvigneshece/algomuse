@@ -82,6 +82,8 @@
       <div class="card"><div class="label">Today Trades</div><div class="big" id="kTrades">0</div></div>
       <div class="card"><div class="label">Win Rate</div><div class="big" id="kWin">—</div></div>
       <div class="card"><div class="label">Profit Factor</div><div class="big" id="kPf">—</div></div>
+      <div class="card"><div class="label">Capital Deployed</div><div class="big" id="kCapital">₹0</div>
+      <div class="note">Total trade value in open positions</div></div>
     </div>
     <div class="indices" id="indices"></div>
     <div class="split">
@@ -89,7 +91,7 @@
         <div class="label">Current Paper Position</div>
         <div style="overflow-x:auto;margin-top:8px">
         <table style="font-size:13px">
-          <thead><tr><th>Engine</th><th>Contract</th><th>Entry</th><th>Now</th><th>PnL</th></tr></thead>
+          <thead><tr><th>Engine</th><th>Contract</th><th>Qty</th><th>Entry</th><th>Now</th><th>Trade Value</th><th>PnL</th></tr></thead>
           <tbody id="positionRows"></tbody>
         </table></div>
         <div class="note" id="positionNote" style="line-height:1.7;margin-top:6px"></div>
@@ -271,10 +273,17 @@
           <option value="FIFTEEN_MINUTE">15m</option>
         </select>
         <span class="note" id="graphInfo">Angel One candle data</span>
+        <button class="btn" onclick="graphZoom(0.7)">＋ Zoom in</button>
+        <button class="btn" onclick="graphZoom(1.4)">－ Zoom out</button>
+        <button class="btn" onclick="graphReset()">Reset</button>
+        <label class="note"><input type="checkbox" id="indEma" checked onchange="drawGraph()"> EMA</label>
+        <label class="note"><input type="checkbox" id="indVwap" checked onchange="drawGraph()"> VWAP</label>
+        <label class="note"><input type="checkbox" id="indRsi" checked onchange="drawGraph()"> RSI</label>
       </div>
       <canvas id="graphCanvas" width="1100" height="520"
         style="width:100%;height:520px;margin-top:10px;background:#0a1626;border-radius:8px"></canvas>
       <div class="note" id="graphOhlc" style="margin-top:6px"></div>
+      <div id="graphPattern" style="margin-top:8px;font-size:15px"></div>
     </div>
   </section>
 
@@ -382,12 +391,17 @@ function render(){
   const pos=(runner&&runner.open_positions)||[];
   if(pos.length){
     $("positionRows").innerHTML=pos.map(p=>`<tr>
-      <td style="font-weight:600">${p.engine}</td><td>${p.symbol}</td>
+      <td style="font-weight:600">${p.engine}</td><td>${p.symbol}</td><td>${p.qty}</td>
       <td>₹${p.entry}</td><td>${p.current?"₹"+p.current:"—"}</td>
+      <td style="font-weight:700">${fmt(p.trade_value_inr||0)}</td>
       <td class="${(p.floating_pnl||0)>=0?"pos":"neg"}" style="font-weight:700">${p.floating_pnl!=null?fmt(p.floating_pnl):"—"}</td></tr>`).join("");
-    $("positionNote").textContent="";
+    const deployed=pos.reduce((a,p)=>a+(p.trade_value_inr||0),0);
+    $("kCapital").textContent=fmt(deployed);
+    $("positionNote").textContent="Total capital deployed: "+fmt(deployed)+
+      " across "+pos.length+" position(s). Keep at least this much free in the account for a day like today.";
   }else{
-    $("positionRows").innerHTML='<tr><td colspan="5" style="color:#7d8ea3">NO OPEN POSITION</td></tr>';
+    $("positionRows").innerHTML='<tr><td colspan="7" style="color:#7d8ea3">NO OPEN POSITION</td></tr>';
+    $("kCapital").textContent="₹0";
     $("positionNote").textContent=runner&&runner.market_open?
       "Engines are watching. A paper position opens only when a rule matches.":
       "Market is closed. Engines start watching at 9:15 AM IST on trading days.";
@@ -703,7 +717,7 @@ async function aiSell(){
     "Could not sell: "+(r.error||"unknown");
   refresh();}
 
-let graphCandles=[];
+let graphCandles=[],graphView=null;
 async function loadGraph(){
   const sym=$("graphSymbol").value, iv=$("graphInterval").value;
   $("graphInfo").textContent="Loading "+sym+"…";
@@ -714,10 +728,19 @@ async function loadGraph(){
     drawGraph();
   }catch(e){$("graphInfo").textContent="Chart data unavailable: "+e;}
 }
+function graphZoom(f){
+  const n=graphCandles.length; if(!n)return;
+  if(!graphView)graphView=[0,n];
+  const [a,b]=graphView,mid=(a+b)/2,half=Math.max(5,(b-a)/2*f);
+  graphView=[Math.max(0,Math.floor(mid-half)),Math.min(n,Math.ceil(mid+half))];
+  drawGraph();}
+function graphReset(){graphView=null;drawGraph();}
 function drawGraph(hover){
   const cv=$("graphCanvas"),ctx=cv.getContext("2d");
   ctx.clearRect(0,0,cv.width,cv.height);
-  const cs=graphCandles; if(!cs.length)return;
+  const all=graphCandles; if(!all.length)return;
+  const view=graphView||[0,all.length];
+  const cs=all.slice(view[0],view[1]); if(!cs.length)return;
   const padR=70,padB=28,W=cv.width-padR,H=cv.height-padB;
   let mn=Math.min(...cs.map(c=>c.low)),mx=Math.max(...cs.map(c=>c.high));
   const rg=(mx-mn)||1; mn-=rg*0.05; mx+=rg*0.05;
@@ -728,6 +751,12 @@ function drawGraph(hover){
     ctx.fillStyle="#7d8ea3";ctx.fillText(v.toFixed(0),W+8,yy+4);}
   const ema=(per)=>{const k=2/(per+1);let v=cs[0].close;
     return cs.map(c=>v=c.close*k+v*(1-k));};
+  if($("indVwap")&&$("indVwap").checked){
+    const vw=cs.reduce((a,c)=>a+c.close,0)/cs.length;
+    ctx.strokeStyle="#b07dff";ctx.setLineDash([2,3]);ctx.beginPath();
+    ctx.moveTo(0,y(vw));ctx.lineTo(W,y(vw));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#b07dff";ctx.fillText("VWAP",110,16);}
+  if($("indEma")&&$("indEma").checked)
   [[9,"#ffc53d"],[21,"#4da3ff"]].forEach(([per,col])=>{
     const line=ema(per);ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();
     line.forEach((v,i)=>{const x=i*cw+cw/2;i?ctx.lineTo(x,y(v)):ctx.moveTo(x,y(v));});
@@ -750,18 +779,44 @@ function drawGraph(hover){
   ctx.fillText(last.close.toFixed(2),W+8,y(last.close)-6);
   ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",10,16);
   ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",60,16);
+  if($("indRsi")&&$("indRsi").checked&&cs.length>15){
+    let g=0,l=0;for(let i=cs.length-14;i<cs.length;i++){
+      const d=cs[i].close-cs[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);}
+    const rsi=l===0?100:100-100/(1+g/l);
+    ctx.fillStyle=rsi>70?"#ff5c5c":rsi<30?"#2ee06f":"#e8eef5";
+    ctx.fillText("RSI "+rsi.toFixed(0),170,16);}
+  const hh=cs.slice(-10),peak=Math.max(...hh.map(c=>c.high)),
+        trough=Math.min(...hh.map(c=>c.low)),lastC=cs[cs.length-1].close;
+  const pat=lastC>=peak*0.999?"🟢 Breakout / Higher High pattern":
+    lastC<=trough*1.001?"🔴 Breakdown / Lower Low pattern":
+    cs[cs.length-1].close>cs[0].close?"🟢 Uptrend pattern (higher closes)":
+    cs[cs.length-1].close<cs[0].close?"🔴 Downtrend pattern (lower closes)":
+    "🟡 Sideways / range pattern";
+  $("graphPattern").textContent="Pattern: "+pat+" · Support "+trough.toFixed(0)+
+    " · Resistance "+peak.toFixed(0);
   const c=hover!=null?cs[hover]:last;
   $("graphOhlc").textContent=c.time+"  O "+c.open+"  H "+c.high+
     "  L "+c.low+"  C "+c.close;
 }
 document.addEventListener("DOMContentLoaded",()=>{
   const cv=$("graphCanvas"); if(!cv)return;
+  cv.addEventListener("wheel",e=>{e.preventDefault();
+    graphZoom(e.deltaY<0?0.85:1.18);},{passive:false});
+  let dragX=null;
+  cv.addEventListener("mousedown",e=>dragX=e.clientX);
+  cv.addEventListener("mouseup",e=>{
+    if(dragX==null||!graphCandles.length)return;
+    const shift=Math.round((dragX-e.clientX)/8);
+    if(!graphView)graphView=[0,graphCandles.length];
+    const len=graphView[1]-graphView[0];
+    let a=Math.max(0,Math.min(graphCandles.length-len,graphView[0]+shift));
+    graphView=[a,a+len];dragX=null;drawGraph();});
   cv.addEventListener("mousemove",e=>{
     if(!graphCandles.length)return;
     const r=cv.getBoundingClientRect();
-    const i=Math.floor((e.clientX-r.left)/r.width*cv.width/
-      ((cv.width-70)/graphCandles.length));
-    if(i>=0&&i<graphCandles.length)drawGraph(i);
+    const vis=graphView?graphView[1]-graphView[0]:graphCandles.length;
+    const i=Math.floor((e.clientX-r.left)/r.width*cv.width/((cv.width-70)/vis));
+    if(i>=0&&i<vis)drawGraph(i);
   });
   document.querySelector('[data-tab="graph"]').addEventListener("click",loadGraph);
 });

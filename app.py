@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
                 from feed.angel_one import AngelOneFeed
                 feed = AngelOneFeed()
                 feed.login()
-                quote = feed.quote({"NSE": ["99926000"], "BSE": ["99919000"]})
+                quote = feed.quote({"NSE": ["99926000", "99926009"], "BSE": ["99919000"]})
                 self._json(200, {"ok": True, "feed": "connected",
                                  "paper_only": True, "quote": quote})
             except KeyError as exc:

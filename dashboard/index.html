@@ -900,9 +900,15 @@ function drawGraph(hover){
   $("graphPattern").textContent="Pattern: "+pat+
     ($("graphPattern").dataset.zone?" · "+$("graphPattern").dataset.zone:"")+
     " · Support "+trough.toFixed(0)+" · Resistance "+peak.toFixed(0);
-  const c=hover!=null?cs[hover]:last;
-  $("graphOhlc").textContent=c.time+"  O "+c.open+"  H "+c.high+
-    "  L "+c.low+"  C "+c.close;
+  if(hover!=null){const c=cs[hover];
+    $("graphOhlc").textContent=c.time+"  O "+c.open+"  H "+c.high+
+      "  L "+c.low+"  C "+c.close;}
+  else{const day=cs[cs.length-1].time.slice(0,10);
+    const dc=cs.filter(c=>c.time.startsWith(day));
+    $("graphOhlc").textContent="Day "+day+"  O "+dc[0].open+
+      "  H "+Math.max(...dc.map(c=>c.high)).toFixed(2)+
+      "  L "+Math.min(...dc.map(c=>c.low)).toFixed(2)+
+      "  C "+dc[dc.length-1].close;}
 }
 document.addEventListener("DOMContentLoaded",()=>{
   const cv=$("graphCanvas"); if(!cv)return;

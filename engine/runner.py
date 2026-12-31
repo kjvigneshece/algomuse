@@ -627,7 +627,13 @@ class Runner:
             start = start - timedelta(days=1)
         start = start - timedelta(days=max(0, days - 1) + (2 if days > 1 else 0))
         try:
-            rows = self.feed.candles(exchange, token, interval, start, now)
+            rows = []
+            chunk_start = start
+            while chunk_start < now:
+                chunk_end = min(now, chunk_start + timedelta(days=7))
+                rows += self.feed.candles(exchange, token, interval,
+                                          chunk_start, chunk_end)
+                chunk_start = chunk_end
             out = [{"time": r[0][5:16].replace("T", " "), "open": r[1], "high": r[2],
                     "low": r[3], "close": r[4]} for r in rows]
         except Exception:

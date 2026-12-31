@@ -121,7 +121,8 @@ class Handler(BaseHTTPRequestHandler):
             items = []
             for url, src in [
                 ("https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms", "Economic Times"),
-                ("https://www.livemint.com/rss/markets", "Mint")]:
+                ("https://www.livemint.com/rss/markets", "Mint"),
+                ("https://www.moneycontrol.com/rss/marketsindia.xml", "Moneycontrol")]:
                 try:
                     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
                     root = ET.fromstring(urllib.request.urlopen(req, timeout=15).read())

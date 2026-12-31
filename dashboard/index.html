@@ -271,16 +271,19 @@
         <select id="graphSymbol" onchange="loadGraph()">
           <option>NIFTY</option><option>SENSEX</option><option>BANKNIFTY</option>
         </select>
-        <span id="graphRange" style="display:inline-flex;gap:4px">
-          <button class="btn rangeBtn" data-days="1" onclick="setRange(1)">1D</button>
-          <button class="btn rangeBtn" data-days="7" onclick="setRange(7)">7D</button>
-          <button class="btn rangeBtn" data-days="30" onclick="setRange(30)">30D</button>
+        <span style="display:inline-flex;gap:4px">
+          <button class="btn tfBtn" data-iv="ONE_MINUTE" onclick="setTf('ONE_MINUTE')">1m</button>
+          <button class="btn tfBtn" data-iv="FIVE_MINUTE" onclick="setTf('FIVE_MINUTE')">5m</button>
+          <button class="btn tfBtn" data-iv="FIFTEEN_MINUTE" onclick="setTf('FIFTEEN_MINUTE')">15m</button>
+          <button class="btn tfBtn" data-iv="ONE_HOUR" onclick="setTf('ONE_HOUR')">1h</button>
         </span>
-        <select id="graphInterval" onchange="loadGraph()">
+        <select id="graphInterval" style="display:none">
           <option value="ONE_MINUTE">1m</option>
           <option value="FIVE_MINUTE">5m</option>
           <option value="FIFTEEN_MINUTE">15m</option>
+          <option value="ONE_HOUR">1h</option>
         </select>
+        <button class="btn" onclick="graphReset()" title="Reset zoom">⟲</button>
         <span class="note" id="graphInfo">Angel One candle data</span>
         <label class="note"><input type="checkbox" id="indEma" checked onchange="drawGraph()"> EMA</label>
         <label class="note"><input type="checkbox" id="indVwap" checked onchange="drawGraph()"> VWAP</label>
@@ -725,17 +728,20 @@ async function aiSell(){
   refresh();}
 
 let graphCandles=[],graphView=null,graphDays=1,graphPriceScale=1;
-function setRange(d){graphDays=d;graphView=null;
-  document.querySelectorAll('.rangeBtn').forEach(b=>b.style.opacity=b.dataset.days==d?1:0.45);
+function setTf(iv){$("graphInterval").value=iv;
+  graphDays=iv==="ONE_MINUTE"?1:iv==="FIVE_MINUTE"?7:30;
+  graphView=null;graphPriceScale=1;
+  document.querySelectorAll('.tfBtn').forEach(b=>
+    b.style.opacity=b.dataset.iv===iv?1:0.45);
   loadGraph();}
 async function loadGraph(){
-  const sym=$("graphSymbol").value, iv=graphDays>=30?"FIFTEEN_MINUTE":graphDays>=7?"FIVE_MINUTE":$("graphInterval").value;
+  const sym=$("graphSymbol").value, iv=$("graphInterval").value;
   $("graphInfo").textContent="Loading "+sym+"…";
   try{
     const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv+"&days="+graphDays)).json();
-    graphCandles=(d.candles||[]).map(c=>{const mid=(c.open+c.close)/2;
-      return {...c,high:Math.min(c.high,mid*1.01),
-              low:Math.max(c.low,mid*0.99)};});
+    graphCandles=(d.candles||[]).map(c=>({...c,
+      high:Math.min(c.high,Math.max(c.open,c.close)*1.002),
+      low:Math.max(c.low,Math.min(c.open,c.close)*0.998)}));
     graphView=graphCandles.length>90?
       [graphCandles.length-90,graphCandles.length]:null;
     $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
@@ -789,7 +795,7 @@ function drawGraph(hover){
     const bw=Math.max(2,cw*0.65);
     ctx.fillRect(x-bw/2,y(Math.max(c.open,c.close)),bw,
       Math.max(1,Math.abs(y(c.open)-y(c.close))));
-    if(i%Math.ceil(cs.length/8)===0){ctx.fillStyle="#7d8ea3";
+    if(i%Math.ceil(cs.length/5)===0){ctx.fillStyle="#7d8ea3";
       ctx.fillText(c.time,x-14,cv.height-8);}
   });
   const vmax=Math.max(...cs.map(c=>c.volume||0),1);
@@ -830,8 +836,8 @@ function drawGraph(hover){
     ctx.fillRect(padL,y(fh+zone),W,y(fh-zone)-y(fh+zone));
     ctx.fillStyle="rgba(46,224,111,0.13)";
     ctx.fillRect(padL,y(fl+zone),W,y(fl-zone)-y(fl+zone));
-    ctx.fillStyle="#ff5c5c";ctx.fillText("RESISTANCE ZONE",padL+8,y(fh+zone)+14);
-    ctx.fillStyle="#2ee06f";ctx.fillText("SUPPORT ZONE",padL+8,y(fl-zone)-6);
+    ctx.fillStyle="#ff5c5c";
+    ctx.fillStyle="#2ee06f";
     [[fh,"#2ee06f","First 15m High "+fh.toFixed(2)],
      [fl,"#ff5c5c","First 15m Low "+fl.toFixed(2)]].forEach(([v,col,lab])=>{
       ctx.strokeStyle=col;ctx.setLineDash([8,4]);ctx.beginPath();
@@ -846,6 +852,13 @@ function drawGraph(hover){
   ctx.fillStyle=last.close>=last.open?"#0a7d4f":"#c0392b";
   ctx.fillRect(padL+W+2,y(last.close)-10,72,20);
   ctx.fillStyle="#fff";ctx.fillText(last.close.toFixed(2),padL+W+8,y(last.close)+4);
+  const hiC=cs.reduce((a,c)=>c.high>a.high?c:a,cs[0]),
+        loC=cs.reduce((a,c)=>c.low<a.low?c:a,cs[0]);
+  [["High",hiC.high],["Low",loC.low]].forEach(([lab,v])=>{
+    ctx.fillStyle="#1d4ed8";ctx.fillRect(padL+W-58,y(v)-10,58,20);
+    ctx.fillStyle="#fff";ctx.fillText(lab,padL+W-52,y(v)+4);
+    ctx.fillStyle="#1d4ed8";ctx.fillRect(padL+W+2,y(v)-10,72,20);
+    ctx.fillStyle="#fff";ctx.fillText(v.toFixed(1),padL+W+8,y(v)+4);});
   ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",padL+10,16);
   ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",padL+60,16);
   if($("indRsi")&&$("indRsi").checked&&cs.length>15){

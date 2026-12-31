@@ -40,3 +40,5 @@ python3 engine/engines.py     # print engine rules (paper only)
 ## Workflow
 
 All changes go through a pull request. Never push directly to `main`.
+
+<!-- auto-deploy test 2026-12-31 -->

@@ -560,10 +560,10 @@ class Runner:
                  f"{self.cfg['max_daily_loss_inr']}, auto-stop "
                  f"{'ON' if self.cfg.get('auto_stop', True) else 'OFF'}")
 
-    def candles(self, index, interval="ONE_MINUTE"):
+    def candles(self, index, interval="ONE_MINUTE", days=1):
         """Today's OHLC candles for the Graph tab, cached 60s."""
         import time as _time
-        key = (index, interval)
+        key = (index, interval, days)
         cached = self._candle_cache.get(key)
         if cached and _time.time() - cached[0] < 60:
             return cached[1]
@@ -572,9 +572,10 @@ class Runner:
         start = now.replace(hour=9, minute=15, second=0, microsecond=0)
         if now < start:
             start = start - timedelta(days=1)
+        start = start - timedelta(days=max(0, days - 1) + (2 if days > 1 else 0))
         try:
             rows = self.feed.candles(exchange, token, interval, start, now)
-            out = [{"time": r[0][11:16], "open": r[1], "high": r[2],
+            out = [{"time": r[0][5:16].replace("T", " "), "open": r[1], "high": r[2],
                     "low": r[3], "close": r[4]} for r in rows]
         except Exception:
             # Historical API blocked: build candles from live samples.

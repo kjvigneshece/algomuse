@@ -91,12 +91,13 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(urlparse(self.path).query)
             index = (q.get("index") or ["NIFTY"])[0].upper()
             interval = (q.get("interval") or ["ONE_MINUTE"])[0]
+            days = int((q.get("days") or ["1"])[0])
             if RUNNER is None or index not in ("NIFTY", "SENSEX", "BANKNIFTY"):
                 self._json(503, {"error": "runner not started or bad index"})
             else:
                 try:
                     self._json(200, {"index": index, "interval": interval,
-                                     "candles": RUNNER.candles(index, interval)})
+                                     "candles": RUNNER.candles(index, interval, days)})
                 except Exception as exc:
                     self._json(502, {"error": str(exc)[:200]})
         elif path == "/api/ai-insight":

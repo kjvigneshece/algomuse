@@ -131,7 +131,8 @@ class Handler(BaseHTTPRequestHandler):
                                       "time": it.findtext("pubDate"), "source": src})
                 except Exception:
                     pass
-            self._json(200, {"news": items[:40]})
+            items.sort(key=lambda x: x.get("time") or "", reverse=True)
+            self._json(200, {"news": items[:60]})
         elif path == "/api/ai-insight":
             if RUNNER is not None and RUNNER.latest_insight:
                 return self._json(200, RUNNER.latest_insight)

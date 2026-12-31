@@ -733,7 +733,11 @@ async function loadGraph(){
   $("graphInfo").textContent="Loading "+sym+"…";
   try{
     const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv+"&days="+graphDays)).json();
-    graphCandles=d.candles||[];
+    graphCandles=(d.candles||[]).map(c=>{const mid=(c.open+c.close)/2;
+      return {...c,high:Math.min(c.high,mid*1.01),
+              low:Math.max(c.low,mid*0.99)};});
+    graphView=graphCandles.length>90?
+      [graphCandles.length-90,graphCandles.length]:null;
     $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
     drawGraph();
   }catch(e){$("graphInfo").textContent="Chart data unavailable: "+e;}
@@ -747,11 +751,14 @@ function graphZoom(f){
 function graphReset(){graphView=null;drawGraph();}
 function drawGraph(hover){
   const cv=$("graphCanvas"),ctx=cv.getContext("2d");
+  const wantW=Math.max(320,cv.clientWidth||900);
+  if(cv.width!==wantW)cv.width=wantW;
   ctx.clearRect(0,0,cv.width,cv.height);
   const all=graphCandles; if(!all.length)return;
   const view=graphView||[0,all.length];
   const cs=all.slice(view[0],view[1]); if(!cs.length)return;
-  const padR=70,padL=70,padB=28,W=cv.width-padR-padL,H=cv.height-padB;
+  const padR=76,padL=8,padB=28,W=cv.width-padR-padL,
+        H=(cv.height-padB)*0.86;
   let mn=Math.min(...cs.map(c=>c.low)),mx=Math.max(...cs.map(c=>c.high));
   const rg=(mx-mn)||1; mn-=rg*0.05; mx+=rg*0.05;
   const midP=(mn+mx)/2,halfP=(mx-mn)/2*graphPriceScale;
@@ -761,7 +768,7 @@ function drawGraph(hover){
   for(let i=0;i<=5;i++){const v=mn+(mx-mn)*i/5,yy=y(v);
     ctx.strokeStyle="#1c2f47";ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+W,yy);ctx.stroke();
     ctx.fillStyle="#7d8ea3";ctx.fillText(v.toFixed(0),padL+W+8,yy+4);
-    ctx.fillText(v.toFixed(0),8,yy+4);}
+    }
   const ema=(per)=>{const k=2/(per+1);let v=cs[0].close;
     return cs.map(c=>v=c.close*k+v*(1-k));};
   if($("indVwap")&&$("indVwap").checked){
@@ -785,6 +792,11 @@ function drawGraph(hover){
     if(i%Math.ceil(cs.length/8)===0){ctx.fillStyle="#7d8ea3";
       ctx.fillText(c.time,x-14,cv.height-8);}
   });
+  const vmax=Math.max(...cs.map(c=>c.volume||0),1);
+  cs.forEach((c,i)=>{const x=X(i),vh=(c.volume||0)/vmax*(cv.height-padB)*0.12;
+    ctx.fillStyle=c.close>=c.open?"rgba(46,224,111,0.5)":"rgba(255,92,92,0.5)";
+    ctx.fillRect(x-Math.max(1,cw*0.3),cv.height-padB-vh,
+      Math.max(2,cw*0.6),vh);});
   const first15=all.filter(c=>c.time.includes("09:")&&
     c.time.slice(-5)>="09:15"&&c.time.slice(-5)<"09:30");
   // General support/resistance from the whole loaded range (2-3 days)
@@ -830,8 +842,10 @@ function drawGraph(hover){
   const last=cs[cs.length-1];
   ctx.strokeStyle="#e8eef5";ctx.setLineDash([5,4]);
   ctx.beginPath();ctx.moveTo(padL,y(last.close));ctx.lineTo(padL+W,y(last.close));ctx.stroke();
-  ctx.setLineDash([]);ctx.fillStyle="#e8eef5";
-  ctx.fillText(last.close.toFixed(2),padL+W+8,y(last.close)-6);ctx.fillText(last.close.toFixed(2),8,y(last.close)-6);
+  ctx.setLineDash([]);
+  ctx.fillStyle=last.close>=last.open?"#0a7d4f":"#c0392b";
+  ctx.fillRect(padL+W+2,y(last.close)-10,72,20);
+  ctx.fillStyle="#fff";ctx.fillText(last.close.toFixed(2),padL+W+8,y(last.close)+4);
   ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",padL+10,16);
   ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",padL+60,16);
   if($("indRsi")&&$("indRsi").checked&&cs.length>15){

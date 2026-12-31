@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path in ("/api/engines", "/api/kill-switch",
-                    "/api/manual-buy", "/api/manual-sell", "/api/risk"):
+                    "/api/manual-buy", "/api/manual-sell", "/api/risk", "/api/reset-day"):
             if RUNNER is None:
                 return self._json(503, {"error": "runner not started"})
             length = int(self.headers.get("Content-Length", 0))
@@ -149,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/manual-sell":
                 result = RUNNER.manual_sell(body.get("index"))
                 return self._json(200 if result["ok"] else 400, result)
+            if path == "/api/reset-day":
+                return self._json(200, RUNNER.reset_day())
             if path == "/api/risk":
                 RUNNER.set_risk(body.get("max_daily_loss_inr"),
                                 body.get("auto_stop"))

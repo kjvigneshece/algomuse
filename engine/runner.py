@@ -508,6 +508,27 @@ class Runner:
         saved = [self._close(self.engines[k], "MANUAL_SELL") for k in keys]
         return {"ok": True, "trade": saved[-1], "trades": saved}
 
+    def reset_day(self):
+        """Fresh start: clear today's trades/positions/counts/PnL.
+        Today's trades are archived in state, not destroyed."""
+        today = str(ist_now().date())
+        state = load_state()
+        todays = [t for t in state.get("trades", [])
+                  if t.get("date") == today]
+        state["archive"] = state.get("archive", []) + todays
+        state["trades"] = [t for t in state.get("trades", [])
+                           if t.get("date") != today]
+        save_state(state)
+        self.positions = {}
+        self.day_pnl = 0.0
+        self.cfg["kill_switch"] = False
+        for engine in self.engines.values():
+            engine.trades_today = 0
+        self._persist()
+        self.log(f"[RISK] FRESH START by user: {len(todays)} trade(s) "
+                 "archived, counts/PnL/positions cleared")
+        return {"ok": True, "archived": len(todays)}
+
     def set_engine_enabled(self, name, enabled):
         engine = self.engines.get(name)
         if engine is None:

@@ -115,6 +115,10 @@
           <input id="capInput" type="number" min="0" step="500" style="width:110px">
           <button class="btn" onclick="saveCap()">Save</button>
         </div>
+        <div style="margin-top:14px">
+          <button class="btn" style="background:#7a4d1d" onclick="resetDay()">↺ Fresh start (clear today)</button>
+          <div class="note" style="margin-top:6px">Clears today's trades, positions, counts and PnL. Today's trades are archived, not deleted.</div>
+        </div>
       </div>
       <div class="card">
         <div class="label">System Readiness</div>
@@ -662,6 +666,10 @@ async function setAuto(on){
   if(!on&&!confirm("Auto-stop OFF? Engines keep trading with no daily loss limit."))return;
   await fetch("/api/risk",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({auto_stop:on})}); refresh();}
+async function resetDay(){
+  if(!confirm("Fresh start? Today's trades, positions, counts and PnL will clear (archived)."))return;
+  await fetch("/api/reset-day",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  refresh();}
 async function saveCap(){
   await fetch("/api/risk",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({max_daily_loss_inr:parseFloat($("capInput").value||0)})});

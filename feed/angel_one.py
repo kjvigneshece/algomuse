@@ -103,6 +103,21 @@ class AngelOneFeed:
             raise RuntimeError(f"Quote failed: {result.get('message')}")
         return result["data"]
 
+    def candles(self, exchange, token, interval, from_dt, to_dt):
+        """Historical OHLC candles from SmartAPI (read-only)."""
+        if not self.jwt:
+            self.login()
+        result = self._post(
+            "/secure/angelbroking/historical/v1/getCandleData",
+            {"exchange": exchange, "symboltoken": token,
+             "interval": interval,
+             "fromdate": from_dt.strftime("%Y-%m-%d %H:%M"),
+             "todate": to_dt.strftime("%Y-%m-%d %H:%M")},
+            auth=True)
+        if not result.get("status"):
+            raise RuntimeError(f"Candle fetch failed: {result.get('message')}")
+        return result.get("data") or []
+
     @staticmethod
     def scrip_master():
         """Full instrument list (symbol -> token). Large file, cache it."""

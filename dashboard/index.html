@@ -66,6 +66,7 @@
     <button data-tab="broker">Broker</button>
     <button data-tab="console">Console</button>
     <button data-tab="ai">AI Analysis</button>
+    <button data-tab="graph">Graph</button>
     <button data-tab="telegram">Telegram</button>
     <button data-tab="reports">Reports</button>
     <button data-tab="clients">Clients</button>
@@ -95,8 +96,25 @@
       </div>
       <div class="card">
         <div class="label">Risk Controls</div>
-        <div class="note" id="riskNote" style="margin:8px 0"></div>
-        <button class="btn" id="killBtn" style="background:#b42318" onclick="toggleKill()">Kill switch</button>
+        <div class="note" id="riskNote" style="margin:8px 0;line-height:1.7"></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b>Kill Switch</b>
+          <button class="btn" id="killOn" style="background:#b42318" onclick="setKill(true)">ON</button>
+          <button class="btn" id="killOff" style="background:#1d7a44" onclick="setKill(false)">OFF</button>
+          <span id="killState" style="font-weight:700"></span>
+        </div>
+        <div class="note" style="margin-top:6px">ON = engines stop, open positions square off. OFF = no control, engines trade freely.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
+          <b>Daily loss auto-stop</b>
+          <button class="btn" id="autoOn" onclick="setAuto(true)">ON</button>
+          <button class="btn" id="autoOff" onclick="setAuto(false)">OFF</button>
+          <span id="autoState" style="font-weight:700"></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+          <label class="note">Cap ₹</label>
+          <input id="capInput" type="number" min="0" step="500" style="width:110px">
+          <button class="btn" onclick="saveCap()">Save</button>
+        </div>
       </div>
       <div class="card">
         <div class="label">System Readiness</div>
@@ -245,6 +263,27 @@
   </section>
 
   <!-- TELEGRAM -->
+  <!-- GRAPH -->
+  <section id="tab-graph" class="hidden">
+    <div class="card">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <div class="label" style="font-size:15px">Chart</div>
+        <select id="graphSymbol" onchange="loadGraph()">
+          <option>NIFTY</option><option>SENSEX</option><option>BANKNIFTY</option>
+        </select>
+        <select id="graphInterval" onchange="loadGraph()">
+          <option value="ONE_MINUTE">1m</option>
+          <option value="FIVE_MINUTE">5m</option>
+          <option value="FIFTEEN_MINUTE">15m</option>
+        </select>
+        <span class="note" id="graphInfo">Angel One candle data</span>
+      </div>
+      <canvas id="graphCanvas" width="1100" height="520"
+        style="width:100%;height:520px;margin-top:10px;background:#0a1626;border-radius:8px"></canvas>
+      <div class="note" id="graphOhlc" style="margin-top:6px"></div>
+    </div>
+  </section>
+
   <section id="tab-telegram" class="hidden">
     <h1>Telegram</h1>
     <p class="sub">Trade alerts to Telegram are not connected yet.</p>
@@ -552,9 +591,17 @@ function render(){
     pts.forEach((v,i)=>{const x=i*(cv.width-8)/(pts.length-1)+4;
       const y=cv.height-6-(v-mn)/rg*(cv.height-12);
       i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();});
-  $("riskNote").textContent="Max daily loss "+fmt(runner&&runner.max_daily_loss_inr||5000)+
-    " · Square-off 3:20 PM · Kill switch "+(runner&&runner.kill_switch?"ON":"OFF");
-  $("killBtn").textContent=runner&&runner.kill_switch?"Release kill switch":"Kill switch";
+  const ks=runner&&runner.kill_switch, as=runner&&runner.auto_stop;
+  $("riskNote").innerHTML="Day PnL <b>"+fmt(runner?runner.day_pnl_inr:0)+"</b> · Cap "+
+    fmt(runner&&runner.max_daily_loss_inr||2500)+" · Square-off 3:20 PM"+
+    (runner&&runner.auto_stop_active?' · <b style="color:#ff5c5c">AUTO-STOP ACTIVE (cap reached)</b>':"");
+  $("killState").textContent=ks?"🔴 ON — stopped":"🟢 OFF — trading allowed";
+  $("killState").style.color=ks?"#ff5c5c":"#2ee06f";
+  $("killOn").style.opacity=ks?1:0.45; $("killOff").style.opacity=ks?0.45:1;
+  $("autoState").textContent=as?"ON":"OFF — no loss limit";
+  $("autoOn").style.opacity=as?1:0.45; $("autoOff").style.opacity=as?0.45:1;
+  if(document.activeElement!==$("capInput"))
+    $("capInput").value=runner?runner.max_daily_loss_inr:2500;
   const byDay={}; let cum=0; const points=[];
   trades.forEach(t=>{const d=t.date; byDay[d]=byDay[d]||{n:0,w:0,p:0};
     byDay[d].n++; if(parseFloat(t.pnl_inr)>0)byDay[d].w++;
@@ -606,11 +653,19 @@ async function addTrade(){
 async function toggleEngine(name,enabled){
   await fetch("/api/engines",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({name,enabled})}); refresh();}
-async function toggleKill(){
-  const on=!(runner&&runner.kill_switch);
-  if(on&&!confirm("Turn ON kill switch? All engines stop and open paper positions square off."))return;
+async function setKill(on){
+  if(on&&!confirm("Kill switch ON? All engines stop and open paper positions square off."))return;
   await fetch("/api/kill-switch",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({on})}); refresh();}
+async function toggleKill(){ setKill(!(runner&&runner.kill_switch)); }
+async function setAuto(on){
+  if(!on&&!confirm("Auto-stop OFF? Engines keep trading with no daily loss limit."))return;
+  await fetch("/api/risk",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({auto_stop:on})}); refresh();}
+async function saveCap(){
+  await fetch("/api/risk",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({max_daily_loss_inr:parseFloat($("capInput").value||0)})});
+  refresh();}
 function exportCsv(){
   const head="date,time,engine,index,strike,option_type,entry_premium,exit_premium,pnl_inr,exit_reason\n";
   const rows=trades.map(t=>[t.date,t.time,t.engine,t.index,t.strike,t.option_type,
@@ -649,6 +704,70 @@ async function aiSell(){
     "Paper SELL done. PnL "+fmt(r.trade.pnl_inr)+" ("+r.trade.exit_reason+")":
     "Could not sell: "+(r.error||"unknown");
   refresh();}
+
+let graphCandles=[];
+async function loadGraph(){
+  const sym=$("graphSymbol").value, iv=$("graphInterval").value;
+  $("graphInfo").textContent="Loading "+sym+"…";
+  try{
+    const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv)).json();
+    graphCandles=d.candles||[];
+    $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
+    drawGraph();
+  }catch(e){$("graphInfo").textContent="Chart data unavailable: "+e;}
+}
+function drawGraph(hover){
+  const cv=$("graphCanvas"),ctx=cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const cs=graphCandles; if(!cs.length)return;
+  const padR=70,padB=28,W=cv.width-padR,H=cv.height-padB;
+  let mn=Math.min(...cs.map(c=>c.low)),mx=Math.max(...cs.map(c=>c.high));
+  const rg=(mx-mn)||1; mn-=rg*0.05; mx+=rg*0.05;
+  const y=v=>H-(v-mn)/(mx-mn)*H, cw=W/cs.length;
+  ctx.font="12px sans-serif";
+  for(let i=0;i<=5;i++){const v=mn+(mx-mn)*i/5,yy=y(v);
+    ctx.strokeStyle="#1c2f47";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();
+    ctx.fillStyle="#7d8ea3";ctx.fillText(v.toFixed(0),W+8,yy+4);}
+  const ema=(per)=>{const k=2/(per+1);let v=cs[0].close;
+    return cs.map(c=>v=c.close*k+v*(1-k));};
+  [[9,"#ffc53d"],[21,"#4da3ff"]].forEach(([per,col])=>{
+    const line=ema(per);ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();
+    line.forEach((v,i)=>{const x=i*cw+cw/2;i?ctx.lineTo(x,y(v)):ctx.moveTo(x,y(v));});
+    ctx.stroke();});
+  cs.forEach((c,i)=>{
+    const x=i*cw+cw/2,up=c.close>=c.open,col=up?"#2ee06f":"#ff5c5c";
+    ctx.strokeStyle=col;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();
+    ctx.fillStyle=col;
+    const bw=Math.max(2,cw*0.65);
+    ctx.fillRect(x-bw/2,y(Math.max(c.open,c.close)),bw,
+      Math.max(1,Math.abs(y(c.open)-y(c.close))));
+    if(i%Math.ceil(cs.length/8)===0){ctx.fillStyle="#7d8ea3";
+      ctx.fillText(c.time,x-14,cv.height-8);}
+  });
+  const last=cs[cs.length-1];
+  ctx.strokeStyle="#e8eef5";ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(0,y(last.close));ctx.lineTo(W,y(last.close));ctx.stroke();
+  ctx.setLineDash([]);ctx.fillStyle="#e8eef5";
+  ctx.fillText(last.close.toFixed(2),W+8,y(last.close)-6);
+  ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",10,16);
+  ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",60,16);
+  const c=hover!=null?cs[hover]:last;
+  $("graphOhlc").textContent=c.time+"  O "+c.open+"  H "+c.high+
+    "  L "+c.low+"  C "+c.close;
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  const cv=$("graphCanvas"); if(!cv)return;
+  cv.addEventListener("mousemove",e=>{
+    if(!graphCandles.length)return;
+    const r=cv.getBoundingClientRect();
+    const i=Math.floor((e.clientX-r.left)/r.width*cv.width/
+      ((cv.width-70)/graphCandles.length));
+    if(i>=0&&i<graphCandles.length)drawGraph(i);
+  });
+  document.querySelector('[data-tab="graph"]').addEventListener("click",loadGraph);
+});
+
 refresh(); telegramStatus(); setInterval(refresh,5000);
 </script>
 </body>

@@ -283,8 +283,10 @@ class Runner:
                     s = self.session[name]
                     s["high"] = ltp if s["high"] is None else max(s["high"], ltp)
                     s["low"] = ltp if s["low"] is None else min(s["low"], ltp)
-        kill = self.cfg.get("kill_switch") or \
-            self.day_pnl <= -abs(self.cfg["max_daily_loss_inr"])
+        self.auto_stop_active = bool(
+            self.cfg.get("auto_stop", True) and
+            self.day_pnl <= -abs(self.cfg["max_daily_loss_inr"]))
+        kill = self.cfg.get("kill_switch") or self.auto_stop_active
         square_off = (now.hour, now.minute) >= (15, 20)
         for engine in self.engines.values():
             if engine.name in self.positions:
@@ -516,7 +518,34 @@ class Runner:
 
     def set_kill_switch(self, on):
         self.cfg["kill_switch"] = bool(on)
-        self.log(f"KILL SWITCH {'ON - all engines stopped' if on else 'OFF'} by user")
+        self.log(f"KILL SWITCH {'ON - all engines stopped, positions square off' if on else 'OFF - engines free to trade'} by user")
+
+    def set_risk(self, max_daily_loss=None, auto_stop=None):
+        if max_daily_loss is not None:
+            self.cfg["max_daily_loss_inr"] = max(0, float(max_daily_loss))
+        if auto_stop is not None:
+            self.cfg["auto_stop"] = bool(auto_stop)
+        self.log(f"Risk updated: daily loss cap "
+                 f"{self.cfg['max_daily_loss_inr']}, auto-stop "
+                 f"{'ON' if self.cfg.get('auto_stop', True) else 'OFF'}")
+
+    def candles(self, index, interval="ONE_MINUTE"):
+        """Today's OHLC candles for the Graph tab, cached 60s."""
+        import time as _time
+        key = (index, interval)
+        cached = self._candle_cache.get(key)
+        if cached and _time.time() - cached[0] < 60:
+            return cached[1]
+        exchange, token = INDEX_TOKENS[index]
+        now = datetime.now(IST)
+        start = now.replace(hour=9, minute=15, second=0, microsecond=0)
+        if now < start:
+            start = start - timedelta(days=1)
+        rows = self.feed.candles(exchange, token, interval, start, now)
+        out = [{"time": r[0][11:16], "open": r[1], "high": r[2],
+                "low": r[3], "close": r[4]} for r in rows]
+        self._candle_cache[key] = (_time.time(), out)
+        return out
 
     def status(self):
         return {
@@ -529,6 +558,8 @@ class Runner:
                                  if self.last_tick_at else None),
             "day_pnl_inr": round(self.day_pnl, 2),
             "kill_switch": bool(self.cfg.get("kill_switch")),
+            "auto_stop": bool(self.cfg.get("auto_stop", True)),
+            "auto_stop_active": bool(getattr(self, "auto_stop_active", False)),
             "durable": persistence_status()["durable"],
             "max_daily_loss_inr": self.cfg.get("max_daily_loss_inr"),
             "session": {k: {"high": v["high"], "low": v["low"]}

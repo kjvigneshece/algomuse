@@ -46,6 +46,7 @@ def load_trades():
 
 
 def stats(trades):
+    trades=sorted(trades,key=lambda t:str(t.get("exit_time") or t.get("time") or ""))
     pnls = [float(t["pnl_inr"]) for t in trades]
     wins = [p for p in pnls if p > 0]
     losses = [p for p in pnls if p < 0]

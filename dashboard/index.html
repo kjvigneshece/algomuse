@@ -376,7 +376,7 @@ function render(){
   const age=runner&&runner.tick_age_seconds;
   $("indices").innerHTML=INDICES.map(name=>{
     const price=q[name];
-    const feed=price?(age!=null&&age<180?"LIVE":"STALE"):"WAITING";
+    const feed=price?(age!=null&&age<180?"LIVE":"LAST CLOSE"):"WAITING";
     const engine=name==="BANKNIFTY"?"STANDBY":(runner&&runner.running?"ACTIVE":"STANDBY");
     return `<div class="card">
       <div class="index-head"><span class="name">${name}</span>

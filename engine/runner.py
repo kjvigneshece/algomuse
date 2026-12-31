@@ -202,8 +202,10 @@ class Runner:
                 engine.trades_today = 0
             self.samples = {name: [] for name in INDEX_TOKENS}
             self.session = {name: {"high": None, "low": None} for name in INDEX_TOKENS}
-        quote = self.feed.quote(
-            {seg: [token] for seg, token in INDEX_TOKENS.values()})
+        tokens = {}
+        for seg, token in INDEX_TOKENS.values():
+            tokens.setdefault(seg, []).append(token)
+        quote = self.feed.quote(tokens)
         for row in quote.get("fetched", []):
             for name, (seg, token) in INDEX_TOKENS.items():
                 if row.get("symbolToken") == token:

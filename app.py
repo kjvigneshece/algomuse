@@ -86,6 +86,19 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(503, {"error": "runner not started"})
             else:
                 self._json(200, RUNNER.analysis())
+        elif path == "/api/candles":
+            from urllib.parse import parse_qs
+            q = parse_qs(urlparse(self.path).query)
+            index = (q.get("index") or ["NIFTY"])[0].upper()
+            interval = (q.get("interval") or ["ONE_MINUTE"])[0]
+            if RUNNER is None or index not in ("NIFTY", "SENSEX", "BANKNIFTY"):
+                self._json(503, {"error": "runner not started or bad index"})
+            else:
+                try:
+                    self._json(200, {"index": index, "interval": interval,
+                                     "candles": RUNNER.candles(index, interval)})
+                except Exception as exc:
+                    self._json(502, {"error": str(exc)[:200]})
         elif path == "/api/ai-insight":
             # thambi (the AI agent) publishes insight.json to the
             # algomuse-data branch; the dashboard reads it from GitHub.
@@ -115,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         if path in ("/api/engines", "/api/kill-switch",
-                    "/api/manual-buy", "/api/manual-sell"):
+                    "/api/manual-buy", "/api/manual-sell", "/api/risk", "/api/reset-day"):
             if RUNNER is None:
                 return self._json(503, {"error": "runner not started"})
             length = int(self.headers.get("Content-Length", 0))
@@ -136,6 +149,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/manual-sell":
                 result = RUNNER.manual_sell(body.get("index"))
                 return self._json(200 if result["ok"] else 400, result)
+            if path == "/api/reset-day":
+                return self._json(200, RUNNER.reset_day())
+            if path == "/api/risk":
+                RUNNER.set_risk(body.get("max_daily_loss_inr"),
+                                body.get("auto_stop"))
+                return self._json(200, {"ok": True})
             if path == "/api/kill-switch":
                 RUNNER.set_kill_switch(bool(body.get("on")))
                 return self._json(200, {"kill_switch": bool(body.get("on"))})

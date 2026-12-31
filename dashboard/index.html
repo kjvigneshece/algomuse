@@ -271,16 +271,19 @@
         <select id="graphSymbol" onchange="loadGraph()">
           <option>NIFTY</option><option>SENSEX</option><option>BANKNIFTY</option>
         </select>
-        <span id="graphRange" style="display:inline-flex;gap:4px">
-          <button class="btn rangeBtn" data-days="1" onclick="setRange(1)">1D</button>
-          <button class="btn rangeBtn" data-days="7" onclick="setRange(7)">7D</button>
-          <button class="btn rangeBtn" data-days="30" onclick="setRange(30)">30D</button>
+        <span style="display:inline-flex;gap:4px">
+          <button class="btn tfBtn" data-iv="ONE_MINUTE" onclick="setTf('ONE_MINUTE')">1m</button>
+          <button class="btn tfBtn" data-iv="FIVE_MINUTE" onclick="setTf('FIVE_MINUTE')">5m</button>
+          <button class="btn tfBtn" data-iv="FIFTEEN_MINUTE" onclick="setTf('FIFTEEN_MINUTE')">15m</button>
+          <button class="btn tfBtn" data-iv="ONE_HOUR" onclick="setTf('ONE_HOUR')">1h</button>
         </span>
-        <select id="graphInterval" onchange="loadGraph()">
+        <select id="graphInterval" style="display:none">
           <option value="ONE_MINUTE">1m</option>
           <option value="FIVE_MINUTE">5m</option>
           <option value="FIFTEEN_MINUTE">15m</option>
+          <option value="ONE_HOUR">1h</option>
         </select>
+        <button class="btn" onclick="graphReset()" title="Reset zoom">⟲</button>
         <span class="note" id="graphInfo">Angel One candle data</span>
         <label class="note"><input type="checkbox" id="indEma" checked onchange="drawGraph()"> EMA</label>
         <label class="note"><input type="checkbox" id="indVwap" checked onchange="drawGraph()"> VWAP</label>
@@ -725,11 +728,14 @@ async function aiSell(){
   refresh();}
 
 let graphCandles=[],graphView=null,graphDays=1,graphPriceScale=1;
-function setRange(d){graphDays=d;graphView=null;
-  document.querySelectorAll('.rangeBtn').forEach(b=>b.style.opacity=b.dataset.days==d?1:0.45);
+function setTf(iv){$("graphInterval").value=iv;
+  graphDays=iv==="ONE_MINUTE"?1:iv==="FIVE_MINUTE"?7:30;
+  graphView=null;graphPriceScale=1;
+  document.querySelectorAll('.tfBtn').forEach(b=>
+    b.style.opacity=b.dataset.iv===iv?1:0.45);
   loadGraph();}
 async function loadGraph(){
-  const sym=$("graphSymbol").value, iv=graphDays>=30?"FIFTEEN_MINUTE":graphDays>=7?"FIVE_MINUTE":$("graphInterval").value;
+  const sym=$("graphSymbol").value, iv=$("graphInterval").value;
   $("graphInfo").textContent="Loading "+sym+"…";
   try{
     const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv+"&days="+graphDays)).json();
@@ -846,6 +852,13 @@ function drawGraph(hover){
   ctx.fillStyle=last.close>=last.open?"#0a7d4f":"#c0392b";
   ctx.fillRect(padL+W+2,y(last.close)-10,72,20);
   ctx.fillStyle="#fff";ctx.fillText(last.close.toFixed(2),padL+W+8,y(last.close)+4);
+  const hiC=cs.reduce((a,c)=>c.high>a.high?c:a,cs[0]),
+        loC=cs.reduce((a,c)=>c.low<a.low?c:a,cs[0]);
+  [["High",hiC.high],["Low",loC.low]].forEach(([lab,v])=>{
+    ctx.fillStyle="#1d4ed8";ctx.fillRect(padL+W-58,y(v)-10,58,20);
+    ctx.fillStyle="#fff";ctx.fillText(lab,padL+W-52,y(v)+4);
+    ctx.fillStyle="#1d4ed8";ctx.fillRect(padL+W+2,y(v)-10,72,20);
+    ctx.fillStyle="#fff";ctx.fillText(v.toFixed(1),padL+W+8,y(v)+4);});
   ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",padL+10,16);
   ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",padL+60,16);
   if($("indRsi")&&$("indRsi").checked&&cs.length>15){

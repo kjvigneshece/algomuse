@@ -26,7 +26,9 @@ SCRIP_MASTER_URL = ("https://margincalculator.angelbroking.com/"
 
 def totp_now(secret, digits=6, period=30):
     """RFC 6238 TOTP, standard library only."""
-    key = base64.b32decode(secret.replace(" ", "").upper())
+    cleaned = secret.replace(" ", "").replace("-", "").upper()
+    cleaned += "=" * (-len(cleaned) % 8)  # restore stripped padding
+    key = base64.b32decode(cleaned)
     counter = struct.pack(">Q", int(time.time()) // period)
     digest = hmac.new(key, counter, hashlib.sha1).digest()
     offset = digest[-1] & 0x0F

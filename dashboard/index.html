@@ -271,12 +271,6 @@
         <select id="graphSymbol" onchange="loadGraph()">
           <option>NIFTY</option><option>SENSEX</option><option>BANKNIFTY</option>
         </select>
-        <span style="display:inline-flex;gap:4px">
-          <button class="btn tfBtn" data-iv="ONE_MINUTE" onclick="setTf('ONE_MINUTE')">1m</button>
-          <button class="btn tfBtn" data-iv="FIVE_MINUTE" onclick="setTf('FIVE_MINUTE')">5m</button>
-          <button class="btn tfBtn" data-iv="FIFTEEN_MINUTE" onclick="setTf('FIFTEEN_MINUTE')">15m</button>
-          <button class="btn tfBtn" data-iv="ONE_HOUR" onclick="setTf('ONE_HOUR')">1h</button>
-        </span>
         <select id="graphInterval" style="display:none">
           <option value="ONE_MINUTE">1m</option>
           <option value="FIVE_MINUTE">5m</option>
@@ -741,25 +735,19 @@ function loadTv(){
   const iv=$("graphInterval").value;
   const tvIv=iv==="ONE_MINUTE"?"1":iv==="FIVE_MINUTE"?"5":
     iv==="FIFTEEN_MINUTE"?"15":"60";
-  $("tvChart").innerHTML="";
-  const sc=document.createElement("script");
-  sc.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
-  sc.async=true;
-  sc.textContent=JSON.stringify({
+  const make=()=>new TradingView.widget({
     autosize:true,symbol:tvSym,interval:tvIv,timezone:"Asia/Kolkata",
-    theme:"dark",style:"1",locale:"en",allow_symbol_change:true,
-    calendar:false,support_host:"https://www.tradingview.com",
+    theme:"dark",style:"1",locale:"en",toolbar_bg:"#0a1626",
+    enable_publishing:false,allow_symbol_change:true,
+    hide_side_toolbar:false,withdateranges:true,details:true,
     studies:["STD;EMA","STD;VWAP","STD;RSI","STD;Volume"],
-    hide_side_toolbar:false,withdateranges:true,
-    details:true,hotlist:false,save_image:true});
-  const wrap=document.createElement("div");
-  wrap.className="tradingview-widget-container";
-  wrap.style.height="100%";
-  const inner=document.createElement("div");
-  inner.className="tradingview-widget-container__widget";
-  inner.style.height="100%";
-  wrap.appendChild(inner);wrap.appendChild(sc);
-  $("tvChart").appendChild(wrap);
+    container_id:"tvChart"});
+  $("tvChart").innerHTML="";
+  if(window.TradingView){make();return;}
+  const sc=document.createElement("script");
+  sc.src="https://s3.tradingview.com/tv.js";
+  sc.onload=make;
+  document.head.appendChild(sc);
 }
 async function loadGraph(){
   loadTv();

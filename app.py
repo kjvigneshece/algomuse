@@ -100,6 +100,22 @@ class Handler(BaseHTTPRequestHandler):
                                      "candles": RUNNER.candles(index, interval, days)})
                 except Exception as exc:
                     self._json(502, {"error": str(exc)[:200]})
+        elif path == "/api/symbols":
+            from urllib.parse import parse_qs
+            q = (parse_qs(urlparse(self.path).query).get("q") or [""])[0]
+            try:
+                self._json(200, {"symbols": RUNNER.symbol_search(q) if RUNNER and len(q) >= 2 else []})
+            except Exception as exc:
+                self._json(502, {"error": str(exc)[:200]})
+        elif path == "/api/candles-token":
+            from urllib.parse import parse_qs
+            q = parse_qs(urlparse(self.path).query)
+            try:
+                self._json(200, {"candles": RUNNER.candles_token(
+                    (q.get("exchange") or ["NFO"])[0],
+                    (q.get("token") or [""])[0])})
+            except Exception as exc:
+                self._json(502, {"error": str(exc)[:200]})
         elif path == "/api/ai-insight":
             if RUNNER is not None and RUNNER.latest_insight:
                 return self._json(200, RUNNER.latest_insight)

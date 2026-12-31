@@ -71,10 +71,9 @@
       "trailing_stop_loss_pct": 10
     }
   ],
-  "kill_switch": false,
+  "kill_switch": true,
   "lot_size": 1,
   "max_daily_loss_inr": 2500,
   "paper_only": true,
-  "real_orders_locked": true,
-  "auto_stop": true
+  "real_orders_locked": true
 }

@@ -268,8 +268,7 @@
     <div class="card">
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <div class="label" style="font-size:15px">Chart</div>
-        <button class="btn" id="chartNiftyBtn" onclick="setChartMode('nifty')">NIFTY</button>
-        <span style="position:relative"><input id="symSearch" placeholder="Search symbol / option…" autocomplete="off" style="background:#0a1626;color:#e6edf3;border:1px solid #1e3a5f;border-radius:8px;padding:9px 12px;min-width:190px"><div id="symResults" style="position:absolute;z-index:50;background:#0a1626;border:1px solid #1e3a5f;border-radius:8px;max-height:300px;overflow:auto;width:320px"></div></span>
+        <span style="position:relative"><input id="symSearch" value="NIFTY50" placeholder="Search symbol / option…" autocomplete="off" style="background:#0a1626;color:#e6edf3;border:1px solid #1e3a5f;border-radius:8px;padding:9px 12px;min-width:190px;font-size:16px"><div id="symResults" style="position:absolute;z-index:50;background:#0a1626;border:1px solid #1e3a5f;border-radius:8px;max-height:300px;overflow:auto;width:320px"></div></span>
         <button class="btn" id="chartTvBtn" onclick="setChartMode('tv')" style="opacity:.45">TradingView Search</button>
         <select id="graphSymbol" style="display:none"><option>NIFTY</option></select>
         <select id="graphInterval" style="display:none">
@@ -281,7 +280,19 @@
         <span class="note" id="graphInfo" style="display:none"></span>
       </div>
       <input type="checkbox" id="indEma" checked style="display:none"><input type="checkbox" id="indVwap" checked style="display:none"><input type="checkbox" id="indRsi" checked style="display:none"><div id="tvChart" style="height:560px;margin-top:10px"></div>
-      <div id="lwChart" style="height:520px;background:#000;border-radius:10px"></div><canvas id="graphCanvas" style="display:none" data-old=" width="1100" height="520"
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">
+<button class="btn" onclick="setTf('ONE_MINUTE')">1m</button>
+<button class="btn" onclick="setTf('FIVE_MINUTE')">5m</button>
+<button class="btn" onclick="setTf('FIFTEEN_MINUTE')">15m</button>
+<button class="btn" onclick="setTf('ONE_HOUR')">1h</button>
+<button class="btn" title="Indicators">fx</button>
+<button class="btn" title="Layout">▦</button>
+<button class="btn" onclick="drawTool='hline'" title="Horizontal line">―</button>
+<button class="btn" onclick="drawTool='trend'" title="Trend line">╱</button>
+<button class="btn" onclick="loadGraph()" title="Refresh">⟳</button>
+<span class="note" id="istClock"></span>
+<span class="note">Date Range · % · log · auto</span></div>
+<div id="lwChart" style="height:520px;background:#000;border-radius:10px"></div><canvas id="graphCanvas" style="display:none" data-old=" width="1100" height="520"
         style="display:none;width:100%;height:520px;margin-top:10px;background:#0a1626;border-radius:8px;touch-action:none;cursor:grab"></canvas>
       <div class="note" id="graphOhlc" style="margin-top:6px"></div>
       <div id="graphPattern" style="margin-top:8px;font-size:15px"></div>
@@ -746,7 +757,9 @@ function loadTv(){
   sc.onload=make;
   document.head.appendChild(sc);
 }
-let lwChart=null;
+let lwChart=null,drawTool=null,lwSeries=null;
+setInterval(()=>{const e=$("istClock");if(e)e.textContent=
+  new Date().toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";},1000);
 function renderLw(cs){
   const el=$("lwChart"); if(!el||!cs.length)return;
   const draw=()=>{
@@ -763,7 +776,18 @@ function renderLw(cs){
     const data=cs.map(c=>({time:Math.floor(new Date(yr+"-"+c.time.replace(" ","T")+":00+05:30").getTime()/1000),
       open:c.open,high:c.high,low:c.low,close:c.close}))
       .filter((c,i,a)=>i===0||c.time>a[i-1].time);
-    ser.setData(data);
+    ser.setData(data);lwSeries=ser;
+    const vol=lwChart.addHistogramSeries({priceFormat:{type:"volume"},
+      priceScaleId:"vol"});
+    lwChart.priceScale("vol").applyOptions({scaleMargins:{top:0.85,bottom:0}});
+    vol.setData(data.map((c,i)=>({time:c.time,value:Math.abs(c.close-c.open)*1000,
+      color:c.close>=c.open?"rgba(8,153,129,0.3)":"rgba(242,54,69,0.3)"})));
+    lwChart.subscribeClick(param=>{
+      if(!drawTool||!param.point)return;
+      const price=ser.coordinateToPrice(param.point.y);
+      if(price)ser.createPriceLine({price,color:"#2962ff",lineWidth:2,
+        axisLabelVisible:true,title:drawTool==="hline"?"H-Line":"Trend"});
+      drawTool=null;});
     const day=cs[cs.length-1].time.slice(0,5);
     const orb=cs.filter(c=>c.time.startsWith(day)&&
       c.time.slice(6)>="09:15"&&c.time.slice(6)<"09:30");
@@ -795,7 +819,7 @@ async function pickSymbol(exchange,token,symbol){
   $("graphOhlc").textContent=symbol+" · "+cs.length+" candles · Angel One";}
 let chartMode="nifty";
 function setChartMode(m){chartMode=m;
-  $("chartNiftyBtn").style.opacity=m==="nifty"?1:.45;
+  
   $("chartTvBtn").style.opacity=m==="tv"?1:.45;
   $("tvChart").style.display=m==="tv"?"block":"none";
   $("lwChart").style.display=m==="nifty"?"block":"none";

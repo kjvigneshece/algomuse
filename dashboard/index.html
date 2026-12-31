@@ -152,7 +152,7 @@
       <div class="label" id="todayTitle">Today's Intraday Trades (0)</div>
       <div style="overflow-x:auto"><table><thead><tr>
         <th>In → Out</th><th>Strategy</th><th>Setup</th><th>Contract</th>
-        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Net PnL</th><th>Exit Reason</th>
+        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Trade Value</th><th>Net PnL</th><th>Exit Reason</th>
       </tr></thead><tbody id="todayRows"></tbody></table></div>
       <div class="note" id="noToday">No trades closed today yet.</div>
     </div>
@@ -161,7 +161,7 @@
       <div class="label" id="historyTitle">Full Trade History (0)</div>
       <div style="overflow-x:auto"><table><thead><tr>
         <th>Date / Time</th><th>Strategy</th><th>Setup</th><th>Contract</th>
-        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Net PnL</th><th>Exit Reason</th>
+        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Trade Value</th><th>Net PnL</th><th>Exit Reason</th>
       </tr></thead><tbody id="historyRows"></tbody></table></div>
       <button class="btn" style="margin-top:12px" onclick="exportCsv()">Download ledger CSV</button>
     </div>
@@ -267,15 +267,17 @@
         <select id="graphSymbol" onchange="loadGraph()">
           <option>NIFTY</option><option>SENSEX</option><option>BANKNIFTY</option>
         </select>
+        <span id="graphRange" style="display:inline-flex;gap:4px">
+          <button class="btn rangeBtn" data-days="1" onclick="setRange(1)">1D</button>
+          <button class="btn rangeBtn" data-days="7" onclick="setRange(7)">7D</button>
+          <button class="btn rangeBtn" data-days="30" onclick="setRange(30)">30D</button>
+        </span>
         <select id="graphInterval" onchange="loadGraph()">
           <option value="ONE_MINUTE">1m</option>
           <option value="FIVE_MINUTE">5m</option>
           <option value="FIFTEEN_MINUTE">15m</option>
         </select>
         <span class="note" id="graphInfo">Angel One candle data</span>
-        <button class="btn" onclick="graphZoom(0.7)">＋ Zoom in</button>
-        <button class="btn" onclick="graphZoom(1.4)">－ Zoom out</button>
-        <button class="btn" onclick="graphReset()">Reset</button>
         <label class="note"><input type="checkbox" id="indEma" checked onchange="drawGraph()"> EMA</label>
         <label class="note"><input type="checkbox" id="indVwap" checked onchange="drawGraph()"> VWAP</label>
         <label class="note"><input type="checkbox" id="indRsi" checked onchange="drawGraph()"> RSI</label>
@@ -485,6 +487,7 @@ function render(){
     <td>${t.entry_premium} → ${t.exit_premium}</td>
     <td class="${pts>=0?"pos":"neg"}">${pts>=0?"+":""}${pts}</td>
     <td>${(parseFloat(t.lots||1)*parseFloat(t.lot_size||0))||"—"}</td>
+    <td style="font-weight:700">${fmt(parseFloat(t.entry_premium)*parseFloat(t.lots||1)*parseFloat(t.lot_size||0))}</td>
     <td class="${parseFloat(t.pnl_inr)>=0?"pos":"neg"}">${fmt(parseFloat(t.pnl_inr))}</td>
     <td>${t.exit_reason||""}</td></tr>`;};
   $("todayTitle").textContent="Today's Intraday Trades ("+fToday.length+")";
@@ -717,12 +720,15 @@ async function aiSell(){
     "Could not sell: "+(r.error||"unknown");
   refresh();}
 
-let graphCandles=[],graphView=null;
+let graphCandles=[],graphView=null,graphDays=1;
+function setRange(d){graphDays=d;graphView=null;
+  document.querySelectorAll('.rangeBtn').forEach(b=>b.style.opacity=b.dataset.days==d?1:0.45);
+  loadGraph();}
 async function loadGraph(){
-  const sym=$("graphSymbol").value, iv=$("graphInterval").value;
+  const sym=$("graphSymbol").value, iv=graphDays>=30?"FIFTEEN_MINUTE":graphDays>=7?"FIVE_MINUTE":$("graphInterval").value;
   $("graphInfo").textContent="Loading "+sym+"…";
   try{
-    const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv)).json();
+    const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv+"&days="+graphDays)).json();
     graphCandles=d.candles||[];
     $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
     drawGraph();
@@ -741,28 +747,29 @@ function drawGraph(hover){
   const all=graphCandles; if(!all.length)return;
   const view=graphView||[0,all.length];
   const cs=all.slice(view[0],view[1]); if(!cs.length)return;
-  const padR=70,padB=28,W=cv.width-padR,H=cv.height-padB;
+  const padR=70,padL=70,padB=28,W=cv.width-padR-padL,H=cv.height-padB;
   let mn=Math.min(...cs.map(c=>c.low)),mx=Math.max(...cs.map(c=>c.high));
   const rg=(mx-mn)||1; mn-=rg*0.05; mx+=rg*0.05;
-  const y=v=>H-(v-mn)/(mx-mn)*H, cw=W/cs.length;
+  const y=v=>H-(v-mn)/(mx-mn)*H, cw=W/cs.length, X=i=>padL+i*cw+cw/2;
   ctx.font="12px sans-serif";
   for(let i=0;i<=5;i++){const v=mn+(mx-mn)*i/5,yy=y(v);
-    ctx.strokeStyle="#1c2f47";ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();
-    ctx.fillStyle="#7d8ea3";ctx.fillText(v.toFixed(0),W+8,yy+4);}
+    ctx.strokeStyle="#1c2f47";ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(padL+W,yy);ctx.stroke();
+    ctx.fillStyle="#7d8ea3";ctx.fillText(v.toFixed(0),padL+W+8,yy+4);
+    ctx.fillText(v.toFixed(0),8,yy+4);}
   const ema=(per)=>{const k=2/(per+1);let v=cs[0].close;
     return cs.map(c=>v=c.close*k+v*(1-k));};
   if($("indVwap")&&$("indVwap").checked){
     const vw=cs.reduce((a,c)=>a+c.close,0)/cs.length;
     ctx.strokeStyle="#b07dff";ctx.setLineDash([2,3]);ctx.beginPath();
-    ctx.moveTo(0,y(vw));ctx.lineTo(W,y(vw));ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle="#b07dff";ctx.fillText("VWAP",110,16);}
+    ctx.moveTo(padL,y(vw));ctx.lineTo(padL+W,y(vw));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#b07dff";ctx.fillText("VWAP",padL+110,16);}
   if($("indEma")&&$("indEma").checked)
   [[9,"#ffc53d"],[21,"#4da3ff"]].forEach(([per,col])=>{
     const line=ema(per);ctx.strokeStyle=col;ctx.lineWidth=1.4;ctx.beginPath();
-    line.forEach((v,i)=>{const x=i*cw+cw/2;i?ctx.lineTo(x,y(v)):ctx.moveTo(x,y(v));});
+    line.forEach((v,i)=>{const x=X(i);i?ctx.lineTo(x,y(v)):ctx.moveTo(x,y(v));});
     ctx.stroke();});
   cs.forEach((c,i)=>{
-    const x=i*cw+cw/2,up=c.close>=c.open,col=up?"#2ee06f":"#ff5c5c";
+    const x=X(i),up=c.close>=c.open,col=up?"#2ee06f":"#ff5c5c";
     ctx.strokeStyle=col;ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();
     ctx.fillStyle=col;
@@ -772,19 +779,61 @@ function drawGraph(hover){
     if(i%Math.ceil(cs.length/8)===0){ctx.fillStyle="#7d8ea3";
       ctx.fillText(c.time,x-14,cv.height-8);}
   });
+  const first15=all.filter(c=>c.time.includes("09:")&&
+    c.time.slice(-5)>="09:15"&&c.time.slice(-5)<"09:30");
+  // General support/resistance from the whole loaded range (2-3 days)
+  if(all.length>30){
+    const sorted=[...all].sort((a,b)=>b.high-a.high);
+    const res=sorted.slice(0,5).reduce((a,c)=>a+c.high,0)/5;
+    const sortedL=[...all].sort((a,b)=>a.low-b.low);
+    const sup=sortedL.slice(0,5).reduce((a,c)=>a+c.low,0)/5;
+    const zone=(mx-mn)*0.012;
+    ctx.fillStyle="rgba(255,92,92,0.10)";
+    ctx.fillRect(padL,y(res+zone),W,y(res-zone)-y(res+zone));
+    ctx.fillStyle="rgba(46,224,111,0.10)";
+    ctx.fillRect(padL,y(sup+zone),W,y(sup-zone)-y(sup+zone));
+    ctx.fillStyle="#ff5c5c";
+    ctx.fillText("RESISTANCE "+res.toFixed(0),padL+8,y(res+zone)+14);
+    ctx.fillStyle="#2ee06f";
+    ctx.fillText("SUPPORT "+sup.toFixed(0),padL+8,y(sup-zone)-6);
+    const lastClose=all[all.length-1].close;
+    const where=Math.abs(lastClose-res)/res<0.002?"at RESISTANCE zone":
+      Math.abs(lastClose-sup)/sup<0.002?"at SUPPORT zone":"mid-range";
+    const trend=all[all.length-1].close>all[0].close?"TRENDING UP":
+      all[all.length-1].close<all[0].close?"TRENDING DOWN":"SIDEWAYS";
+    $("graphPattern").dataset.zone=trend+" · price "+where;
+  }
+  if(first15.length){
+    const fh=Math.max(...first15.map(c=>c.high)),
+          fl=Math.min(...first15.map(c=>c.low));
+    // Support / resistance zones as shaded blocks
+    const zone=(mx-mn)*0.012;
+    ctx.fillStyle="rgba(255,92,92,0.13)";
+    ctx.fillRect(padL,y(fh+zone),W,y(fh-zone)-y(fh+zone));
+    ctx.fillStyle="rgba(46,224,111,0.13)";
+    ctx.fillRect(padL,y(fl+zone),W,y(fl-zone)-y(fl+zone));
+    ctx.fillStyle="#ff5c5c";ctx.fillText("RESISTANCE ZONE",padL+8,y(fh+zone)+14);
+    ctx.fillStyle="#2ee06f";ctx.fillText("SUPPORT ZONE",padL+8,y(fl-zone)-6);
+    [[fh,"#2ee06f","First 15m High "+fh.toFixed(2)],
+     [fl,"#ff5c5c","First 15m Low "+fl.toFixed(2)]].forEach(([v,col,lab])=>{
+      ctx.strokeStyle=col;ctx.setLineDash([8,4]);ctx.beginPath();
+      ctx.moveTo(padL,y(v));ctx.lineTo(padL+W,y(v));ctx.stroke();
+      ctx.setLineDash([]);ctx.fillStyle=col;
+      ctx.fillText(lab,padL+W-150,y(v)-6);});
+  }
   const last=cs[cs.length-1];
   ctx.strokeStyle="#e8eef5";ctx.setLineDash([5,4]);
-  ctx.beginPath();ctx.moveTo(0,y(last.close));ctx.lineTo(W,y(last.close));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(padL,y(last.close));ctx.lineTo(padL+W,y(last.close));ctx.stroke();
   ctx.setLineDash([]);ctx.fillStyle="#e8eef5";
-  ctx.fillText(last.close.toFixed(2),W+8,y(last.close)-6);
-  ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",10,16);
-  ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",60,16);
+  ctx.fillText(last.close.toFixed(2),padL+W+8,y(last.close)-6);ctx.fillText(last.close.toFixed(2),8,y(last.close)-6);
+  ctx.fillStyle="#ffc53d";ctx.fillText("EMA9",padL+10,16);
+  ctx.fillStyle="#4da3ff";ctx.fillText("EMA21",padL+60,16);
   if($("indRsi")&&$("indRsi").checked&&cs.length>15){
     let g=0,l=0;for(let i=cs.length-14;i<cs.length;i++){
       const d=cs[i].close-cs[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);}
     const rsi=l===0?100:100-100/(1+g/l);
     ctx.fillStyle=rsi>70?"#ff5c5c":rsi<30?"#2ee06f":"#e8eef5";
-    ctx.fillText("RSI "+rsi.toFixed(0),170,16);}
+    ctx.fillText("RSI "+rsi.toFixed(0),padL+170,16);}
   const hh=cs.slice(-10),peak=Math.max(...hh.map(c=>c.high)),
         trough=Math.min(...hh.map(c=>c.low)),lastC=cs[cs.length-1].close;
   const pat=lastC>=peak*0.999?"🟢 Breakout / Higher High pattern":
@@ -792,8 +841,9 @@ function drawGraph(hover){
     cs[cs.length-1].close>cs[0].close?"🟢 Uptrend pattern (higher closes)":
     cs[cs.length-1].close<cs[0].close?"🔴 Downtrend pattern (lower closes)":
     "🟡 Sideways / range pattern";
-  $("graphPattern").textContent="Pattern: "+pat+" · Support "+trough.toFixed(0)+
-    " · Resistance "+peak.toFixed(0);
+  $("graphPattern").textContent="Pattern: "+pat+
+    ($("graphPattern").dataset.zone?" · "+$("graphPattern").dataset.zone:"")+
+    " · Support "+trough.toFixed(0)+" · Resistance "+peak.toFixed(0);
   const c=hover!=null?cs[hover]:last;
   $("graphOhlc").textContent=c.time+"  O "+c.open+"  H "+c.high+
     "  L "+c.low+"  C "+c.close;

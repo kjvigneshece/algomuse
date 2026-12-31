@@ -531,7 +531,7 @@ function render(){
     if(!n||!sess||sess.high==null)return "—";
     const mid=(sess.high+sess.low)/2; return n>mid?"BULLISH":n<mid?"BEARISH":"NEUTRAL";})();
   $("consolePills").innerHTML=[
-    "SCANNER: "+(runner&&runner.running?"ARMED":"OFF"),
+    "SCANNER: "+(marketOpenNow()?(runner&&runner.running?"ARMED":"OFF"):"MARKET CLOSED"),
     "MARKET BIAS: "+bias,
     "MODE: PAPER",
     "LIVE: LOCKED",
@@ -544,7 +544,7 @@ function render(){
       runner.session[name].high+" / "+runner.session[name].low:"—"}</div></div>`).join("");
   const winsToday=todays.filter(t=>parseFloat(t.pnl_inr)>0).length;
   $("consoleStats").innerHTML=[
-    ["Execution State",posList.length?"POSITION OPEN":"SCANNING STRIKES…"],
+    ["Execution State",posList.length?"POSITION OPEN":(marketOpenNow()?"SCANNING STRIKES…":"MARKET CLOSED")],
     ["Booked Session PnL",fmt(dayPnl)+" ("+winsToday+"/"+todays.length+" W)"],
     ["Floating Runner MTM",fmt(floatSum)+(posList.length?"":" (FLAT)")],
     ["Tick Age",age!=null?age+"s":"—"],
@@ -827,6 +827,9 @@ async function pickSymbol(exchange,token,symbol){
   let cs=(d.candles||[]).map(c=>({time:c.time,open:+c.open,high:+c.high,low:+c.low,close:+c.close}));
   renderLw(cs);
   $("graphOhlc").textContent=symbol+" · "+cs.length+" candles · Angel One";}
+function marketOpenNow(){const i=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"}));
+  const m=i.getHours()*60+i.getMinutes();
+  return i.getDay()>=1&&i.getDay()<=5&&m>=555&&m<=930;}
 let chartMode="nifty";
 function setChartMode(m){chartMode=m;
   

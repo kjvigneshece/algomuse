@@ -733,9 +733,9 @@ async function loadGraph(){
   $("graphInfo").textContent="Loading "+sym+"…";
   try{
     const d=await (await fetch("/api/candles?index="+sym+"&interval="+iv+"&days="+graphDays)).json();
-    graphCandles=(d.candles||[]).map(c=>{const mid=(c.open+c.close)/2;
-      return {...c,high:Math.min(c.high,mid*1.01),
-              low:Math.max(c.low,mid*0.99)};});
+    graphCandles=(d.candles||[]).map(c=>({...c,
+      high:Math.min(c.high,Math.max(c.open,c.close)*1.002),
+      low:Math.max(c.low,Math.min(c.open,c.close)*0.998)}));
     graphView=graphCandles.length>90?
       [graphCandles.length-90,graphCandles.length]:null;
     $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
@@ -789,7 +789,7 @@ function drawGraph(hover){
     const bw=Math.max(2,cw*0.65);
     ctx.fillRect(x-bw/2,y(Math.max(c.open,c.close)),bw,
       Math.max(1,Math.abs(y(c.open)-y(c.close))));
-    if(i%Math.ceil(cs.length/8)===0){ctx.fillStyle="#7d8ea3";
+    if(i%Math.ceil(cs.length/5)===0){ctx.fillStyle="#7d8ea3";
       ctx.fillText(c.time,x-14,cv.height-8);}
   });
   const vmax=Math.max(...cs.map(c=>c.volume||0),1);
@@ -830,8 +830,8 @@ function drawGraph(hover){
     ctx.fillRect(padL,y(fh+zone),W,y(fh-zone)-y(fh+zone));
     ctx.fillStyle="rgba(46,224,111,0.13)";
     ctx.fillRect(padL,y(fl+zone),W,y(fl-zone)-y(fl+zone));
-    ctx.fillStyle="#ff5c5c";ctx.fillText("RESISTANCE ZONE",padL+8,y(fh+zone)+14);
-    ctx.fillStyle="#2ee06f";ctx.fillText("SUPPORT ZONE",padL+8,y(fl-zone)-6);
+    ctx.fillStyle="#ff5c5c";
+    ctx.fillStyle="#2ee06f";
     [[fh,"#2ee06f","First 15m High "+fh.toFixed(2)],
      [fl,"#ff5c5c","First 15m Low "+fl.toFixed(2)]].forEach(([v,col,lab])=>{
       ctx.strokeStyle=col;ctx.setLineDash([8,4]);ctx.beginPath();

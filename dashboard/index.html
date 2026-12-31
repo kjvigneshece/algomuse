@@ -502,6 +502,10 @@ function render(){
       <div class="index-head"><span class="name">${name}</span>
       <span class="price">${a.spot?a.spot.toLocaleString("en-IN",{minimumFractionDigits:2}):"—"}</span></div>
       <div class="big ${cls}" style="font-size:26px">${sug}</div>
+      <canvas class="spark" data-index="${name}" width="520" height="70" style="width:100%;height:70px"></canvas>
+      <div class="note">Trend strength ${a.trend_strength??0}%</div>
+      <div style="height:8px;background:#1e3552;border-radius:99px;overflow:hidden">
+        <div style="height:100%;width:${a.trend_strength??0}%;background:${cls==="pos"?"#2ee06f":cls==="neg"?"#ff5c5c":"#ffc53d"}"></div></div>
       <div class="note">Bias: ${a.bias||"—"} · Score: ${a.score??"—"} · Confidence: ${a.confidence||"—"}</div>
       <div class="mini">
         <div><div class="label">1-min</div><div class="val">${a.change_1m_pct??"—"}%</div></div>
@@ -520,6 +524,17 @@ function render(){
       ${sug!=="WAIT"?`<button class="btn" style="margin-top:10px" onclick="useSuggestion('${name}','${sug.split(" ")[1]}')">Use this suggestion</button>`:""}
     </div>`;}).join("");
 
+  document.querySelectorAll("canvas.spark").forEach(cv=>{
+    const a=aiIdx[cv.dataset.index]||{}, pts=a.sparkline||[];
+    const ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height);
+    if(pts.length<2){ctx.fillStyle="#7d8ea3";ctx.font="14px sans-serif";
+      ctx.fillText("Chart building…",10,35);return;}
+    const mn=Math.min(...pts),mx=Math.max(...pts),rg=(mx-mn)||1;
+    ctx.strokeStyle=pts[pts.length-1]>=pts[0]?"#2ee06f":"#ff5c5c";
+    ctx.lineWidth=2.5;ctx.beginPath();
+    pts.forEach((v,i)=>{const x=i*(cv.width-8)/(pts.length-1)+4;
+      const y=cv.height-6-(v-mn)/rg*(cv.height-12);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();});
   $("riskNote").textContent="Max daily loss "+fmt(runner&&runner.max_daily_loss_inr||5000)+
     " · Square-off 3:20 PM · Kill switch "+(runner&&runner.kill_switch?"ON":"OFF");
   $("killBtn").textContent=runner&&runner.kill_switch?"Release kill switch":"Kill switch";

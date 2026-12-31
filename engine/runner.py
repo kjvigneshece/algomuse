@@ -442,8 +442,11 @@ class Runner:
                                     "expiry": c["expiry"], "lot_size": c["lot_size"]}
                 except Exception:
                     contract = None
+            spark = [round(price, 2) for _, price in
+                     self.samples[index][-120:]]
             out["indices"][index] = {
-                "spot": spot, "change_1m_pct": round(c1, 3),
+                "spot": spot, "sparkline": spark,
+                "trend_strength": min(100, abs(score) * 12), "change_1m_pct": round(c1, 3),
                 "change_5m_pct": round(c5, 3), "change_15m_pct": round(c15, 3),
                 "session_high": high, "session_low": low,
                 "range_position_pct": range_pos, "score": score,

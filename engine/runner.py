@@ -298,7 +298,7 @@ class Runner:
             "events": list(self.events)[-80:],
         }
 
-    def run_forever(self, poll_seconds=60):
+    def run_forever(self, poll_seconds=2):
         self.running = True
         while True:
             try:
@@ -312,6 +312,10 @@ class Runner:
                 self.last_error = str(exc)[:300]
                 self.log(f"[RISK] ERROR: {self.last_error}")
                 self.feed.jwt = None
+                # Back off on rate limits instead of hammering the API.
+                if "429" in self.last_error or "rate" in self.last_error.lower():
+                    time.sleep(30)
+                    continue
             time.sleep(poll_seconds)
 
 

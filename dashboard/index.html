@@ -184,7 +184,7 @@
   <!-- CONSOLE -->
   <section id="tab-console" class="hidden">
     <h1>Console</h1>
-    <p class="sub">Live execution state, market bias and the event log. Auto-refreshes every 30 seconds.</p>
+    <p class="sub">Live execution state, market bias and the event log. Auto-refreshes every 5 seconds.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap" id="consolePills"></div>
     <div class="indices" id="consoleIndices" style="margin-top:14px"></div>
     <div class="kpis" id="consoleStats" style="margin-top:14px"></div>
@@ -414,7 +414,7 @@ function render(){
     ["Portfolio Stream","PAPER ONLY","Positions exist in this system, not at the broker"],
     ["Signal Source","VALID","Index spot signals from Angel One quotes"],
     ["Instrument Master","AVAILABLE","NFO/BFO option contracts from scrip master"],
-    ["Request Guard","HEALTHY","60-second polling, well within API limits"],
+    ["Request Guard","HEALTHY","2-second polling, well within API limits"],
   ].map(([l,v,n])=>`<div class="card"><div class="label">${l}</div>
     <div class="big" style="font-size:20px">${v}</div><div class="note">${n}</div></div>`).join("");
   $("brokerStatus").innerHTML=`
@@ -531,7 +531,7 @@ setInterval(()=>{const n=new Date();
   $("clock").textContent=n.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",
     weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})+" IST · "+
     (runner&&runner.market_open?"Market OPEN":"Market CLOSED");},1000);
-refresh(); telegramStatus(); setInterval(refresh,30000);
+refresh(); telegramStatus(); setInterval(refresh,5000);
 </script>
 </body>
 </html>

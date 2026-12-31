@@ -25,6 +25,15 @@ from engine.engines import load_config
 from engine.paper_ledger import load_trades, log_trade, stats
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+
+RUNNER = None
+if os.environ.get("ANGEL_API_KEY"):
+    try:
+        from feed.angel_one import AngelOneFeed
+        from engine.runner import start_in_background
+        RUNNER = start_in_background(AngelOneFeed())
+    except Exception as exc:  # dashboard must still serve
+        print(f"Runner not started: {exc}")
 DASHBOARD = os.path.join(ROOT, "dashboard", "index.html")
 
 
@@ -66,6 +75,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._json(502, {"ok": False, "feed": "error",
                                  "error": str(exc)[:300]})
+        elif path == "/api/runner":
+            if RUNNER is None:
+                self._json(503, {"running": False,
+                                 "error": "runner not started (no credentials)"})
+            else:
+                self._json(200, RUNNER.status())
         elif path == "/api/health":
             self._json(200, {"ok": True, "paper_only": True,
                              "real_orders_locked": True,

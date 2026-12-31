@@ -72,7 +72,7 @@
     <button data-tab="ai">AI Analysis</button>
     <button data-tab="graph">Graph</button>
     <button data-tab="telegram">Telegram</button>
-    <button data-tab="reports">Reports</button>
+    <button data-tab="news">News</button><button data-tab="reports">Reports</button>
     <button data-tab="clients">Clients</button>
   </nav>
 
@@ -297,6 +297,14 @@
       <ul class="ready" id="telegramStatus"><li>Checking…</li></ul>
       <div class="note" style="margin-top:10px">Setup: 1) Create a bot with @BotFather on Telegram. 2) Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Render environment variables. 3) Redeploy. Then every paper entry, exit and the daily summary posts to Telegram automatically. Never put the token in code or chat.</div>
     </div>
+  </section>
+
+  <section id="tab-news" class="hidden">
+    <h1>Market News</h1>
+    <p class="sub">Live market news, refreshed every minute. FII/DII daily report below.</p>
+    <div class="card"><div class="label">FII / DII Activity</div>
+    <div class="note" id="fiiDii">Loading…</div></div>
+    <div id="newsList" style="margin-top:14px"></div>
   </section>
 
   <!-- REPORTS -->
@@ -1040,7 +1048,22 @@ document.addEventListener("DOMContentLoaded",()=>{
     const i=Math.floor((e.clientX-r.left)/r.width*cv.width/((cv.width-70)/vis));
     if(i>=0&&i<vis)drawGraph(i);
   });
-  document.querySelector('[data-tab="graph"]').addEventListener("click",()=>setTimeout(loadGraph,300));
+  async function loadNews(){
+  try{const d=await (await fetch("/api/news")).json();
+    $("newsList").innerHTML=(d.news||[]).map(n=>{
+      const t=(n.title||"").toLowerCase();
+      const tag=/rally|surge|gain|rise|jump|bull/.test(t)?"\U0001F7E2 Bullish":
+        /fall|drop|crash|plunge|decline|bear|selloff/.test(t)?"\U0001F534 Bearish":"\U0001F7E1 Neutral";
+      return '<div class="card" style="margin-bottom:10px"><div class="note">'+tag+'</div>'+
+        '<a href="'+n.link+'" target="_blank" style="color:#e6edf3;font-weight:600;text-decoration:none">'+n.title+'</a>'+
+        '<div class="note">'+n.source+' \u00b7 '+(n.time||"")+'</div></div>';}).join("")
+      ||'<div class="note">No news right now.</div>';
+  }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}
+  $("fiiDii").textContent="FII/DII report updates after market close (NSE/BSE provisional data). Check News after 6 PM IST.";
+}
+document.querySelector('[data-tab="news"]').addEventListener("click",loadNews);
+setInterval(()=>{if(!$("tab-news").classList.contains("hidden"))loadNews();},60000);
+document.querySelector('[data-tab="graph"]').addEventListener("click",()=>setTimeout(loadGraph,300));
 });
 
 refresh(); telegramStatus(); setInterval(refresh,5000);

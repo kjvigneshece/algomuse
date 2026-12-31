@@ -222,6 +222,7 @@
       <div id="aiInsight" class="note" style="margin-top:8px;font-size:15px;line-height:1.7">Waiting for the AI agent's first analysis…</div>
       <div class="note" id="aiInsightTime"></div>
     </div>
+    <div id="marketBanner" style="margin:12px 0"></div>
     <div class="indices" id="aiCards"></div>
     <div class="card" style="margin-top:14px">
       <div class="label">Trade this suggestion</div>
@@ -501,6 +502,15 @@ function render(){
       " · Suggestion: "+(insight.suggestion||"—");
   }
   const aiIdx=(analysis&&analysis.indices)||{};
+  const bothWait=["NIFTY","SENSEX"].every(n=>(aiIdx[n]||{}).suggestion==="WAIT");
+  const dow=new Date().getDay();
+  const expiryToday=(dow===2?"NIFTY":dow===4?"SENSEX":null);
+  const engPnl={}; todays.forEach(t=>{engPnl[t.engine]=(engPnl[t.engine]||0)+(+t.pnl_inr||0)});
+  const best=Object.entries(engPnl).sort((a,b)=>b[1]-a[1])[0];
+  $("marketBanner").innerHTML=
+    (bothWait?'<div class="banner" style="background:#3a2f10;border-color:#ffc53d;color:#ffd97a">🟡 NO-TRADE ZONE — market sideways, engines waiting for a clear trend</div>':"")+
+    (expiryToday?'<div class="banner" style="margin-top:8px">⚠ '+expiryToday+' EXPIRY DAY — premium decays fast (theta), keep size small and targets quick</div>':"")+
+    (best?'<div class="note" style="margin-top:8px">Best engine today: <b>'+best[0]+'</b> · '+fmt(best[1])+'</div>':"");
   $("aiCards").innerHTML=["NIFTY","SENSEX"].map(name=>{
     const a=aiIdx[name]||{};
     const sug=a.suggestion||"WAIT";

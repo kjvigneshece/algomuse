@@ -306,6 +306,13 @@ class Runner:
             for index in TRADE_INDICES:
                 option_type = self.signal(engine.name, index)
                 if option_type:
+                    score = self.analysis()["indices"][index]["score"]
+                    if (option_type == "CE" and score < 2) or \
+                       (option_type == "PE" and score > -2):
+                        self._event("RISK", f"{engine.name} {index} "
+                                    f"{option_type} blocked: analysis "
+                                    f"score {score} not confirming")
+                        continue
                     self._open(engine, index, option_type)
                     break
 

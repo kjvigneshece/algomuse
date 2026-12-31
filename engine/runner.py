@@ -298,7 +298,7 @@ class Runner:
             "events": list(self.events)[-80:],
         }
 
-    def run_forever(self, poll_seconds=60):
+    def run_forever(self, poll_seconds=15):
         self.running = True
         while True:
             try:

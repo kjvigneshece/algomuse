@@ -575,6 +575,16 @@ class Runner:
             from feed.angel_one import AngelOneFeed
             self._scrips = AngelOneFeed.scrip_master()
         parts = q.upper().split()
+        indices = [
+            {"symbol": "Nifty 50", "name": "NIFTY", "token": "99926000",
+             "exchange": "NSE", "expiry": "", "strike": ""},
+            {"symbol": "Sensex", "name": "SENSEX", "token": "99919000",
+             "exchange": "BSE", "expiry": "", "strike": ""},
+            {"symbol": "Nifty Bank", "name": "BANKNIFTY", "token": "99926009",
+             "exchange": "NSE", "expiry": "", "strike": ""}]
+        pre = [x for x in indices
+               if all(part in x["symbol"].upper() or part in x["name"]
+                      for part in parts)]
         out = []
         for r in self._scrips:
             sym = str(r.get("symbol", ""))
@@ -592,7 +602,7 @@ class Runner:
             except Exception:
                 return _dt.max
         out.sort(key=lambda x: (0 if not x["expiry"] else 1, _exp(x)))
-        return out[:30]
+        return (pre + out)[:30]
 
     def candles_token(self, exchange, token, interval="ONE_MINUTE", days=1):
         now = datetime.now(IST)

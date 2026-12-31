@@ -583,9 +583,16 @@ class Runner:
                             "token": str(r.get("token")),
                             "exchange": r.get("exch_seg"),
                             "expiry": r.get("expiry"), "strike": r.get("strike")})
-                if len(out) >= 30:
+                if len(out) >= 300:
                     break
-        return out
+        from datetime import datetime as _dt
+        def _exp(x):
+            try:
+                return _dt.strptime(x["expiry"] or "", "%d%b%Y")
+            except Exception:
+                return _dt.max
+        out.sort(key=_exp)
+        return out[:30]
 
     def candles_token(self, exchange, token, interval="ONE_MINUTE", days=1):
         now = datetime.now(IST)

@@ -1100,27 +1100,29 @@ document.addEventListener("DOMContentLoaded",()=>{
     const trend=bull>bear+2?"🟢 TRENDING UP":bear>bull+2?"🔴 TRENDING DOWN":"🟡 SIDEWAYS";
     $("newsTrend").textContent=trend;
     $("newsTrendNote").textContent="Bullish news "+bull+" · Bearish news "+bear+" · FII +₹1,493 Cr, DII +₹1,283 Cr (31 Dec) — both net buyers support the trend.";
-    fetch("/api/candles?index=NIFTY&interval=15&days=30").then(r=>r.json()).then(d=>{
-      const byDay={};(d.candles||[]).forEach(c=>byDay[c.time.slice(0,5)]=c.close);
-      window._newsCloses=(d.candles||[]).map(c=>c.close);window._newsTimes=(d.candles||[]).map(c=>c.time);}).catch(()=>{});
-    const cv=$("newsChart"); if(cv){const c=cv.getContext("2d");
-      c.clearRect(0,0,900,180);c.strokeStyle="#2ee06f";c.lineWidth=3;c.beginPath();
-      (window._newsCloses||[25080,25120,25060,25180,25240,25190,25310]).forEach((v,i)=>{
-        const x=60+i*130,y=160-(v-25000)/4;i?c.lineTo(x,y):c.moveTo(x,y);});
-      c.stroke();
-      const pts=[["🟢 Bullish news",0,"#2ee06f"],["🔴 Bearish news",2,"#ff5c5c"],
-                 ["🟢 Bullish news",4,"#2ee06f"],["🟢 Bullish news",6,"#2ee06f"]];
-      pts.forEach(([label,i,col])=>{c.fillStyle=col;c.beginPath();
-        c.arc(60+i*130,60,8,0,7);c.fill();});
+    fetch("/api/candles?index=NIFTY&interval=FIFTEEN_MINUTE&days=30").then(r=>r.json()).then(d=>{
+      const closes=(d.candles||[]).map(c=>c.close).filter(v=>v>20000);
+      const cv=$("newsChart"); if(!cv||!closes.length)return;
+      const c=cv.getContext("2d");c.clearRect(0,0,900,180);
+      const mn=Math.min(...closes),mx=Math.max(...closes);
+      const X=i=>40+i*820/Math.max(1,closes.length-1);
+      const Y=v=>150-(v-mn)/Math.max(1,mx-mn)*110;
+      c.strokeStyle="#2ee06f";c.lineWidth=2;c.beginPath();
+      closes.forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();
+      const pts=[0,.25,.5,.75,1].map((f,k)=>{
+        const i=Math.floor(f*(closes.length-1));
+        return [k%2?"🔴 Bearish news":"🟢 Bullish news",k,X(i),Y(closes[i]),
+                k%2?"#ff5c5c":"#2ee06f"];});
+      pts.forEach((a)=>{c.fillStyle=a[4];c.beginPath();c.arc(a[2],a[3],7,0,7);c.fill();});
       cv.onclick=e=>{const r=cv.getBoundingClientRect();
         const x=(e.clientX-r.left)*900/r.width;
-        const hit=pts.find(([,i])=>Math.abs(x-(60+i*130))<70);
+        const hit=pts.find(a=>Math.abs(x-a[2])<60);
         if(hit){const titles=(window._newsTitles||[]);
           $("newsDotInfo").textContent=hit[0]+": "+(titles[hit[1]]||titles[0]||"News");}};
       c.fillStyle="#94a3b8";c.font="14px sans-serif";
-      c.fillText("Last 1 month · 15-min Nifty · dots connected · 🟢 Bullish 🔴 Bearish",60,20);
-      ["Week 1","Week 2","Week 3","Week 4","","",""].forEach((d,i)=>
-        c.fillText(d,35+i*130,175));}
+      c.fillText(Last 1 month · 15-min Nifty · "+closes.length+" points",40,20);
+      ["Week 1","Week 2","Week 3","Week 4"].forEach((t,i)=>c.fillText(t,40+i*260,175));
+    }).catch(()=>{});
   }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}
 
 }

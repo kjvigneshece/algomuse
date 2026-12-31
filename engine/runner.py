@@ -18,6 +18,9 @@ INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"),
                 "SENSEX": ("BSE", "99919000")}
 TRADE_INDICES = ("NIFTY", "SENSEX")  # engines trade these; BankNifty is display-only for now
 COSTS_PER_TRADE = 50.0
+SETUPS = {"Legacy": "TREND_15MIN", "Champion": "MOMENTUM_5MIN",
+          "Supreme": "RANGE_REJECTION", "Expiry Blast": "EXPIRY_BREAKOUT",
+          "Fire Bolt": "SPIKE_1MIN"}
 
 
 def ist_now():
@@ -42,6 +45,7 @@ class Runner:
         self.day = None
         self.last_quotes = {}
         self.last_tick_at = None
+        self.tick_count = 0
         self.last_error = None
         self.events = deque(maxlen=200)
         self.log("Runner initialised — paper only, real orders locked")
@@ -165,8 +169,8 @@ class Runner:
         if premium <= 0:
             return
         engine.trades_today += 1
-        self.log(f"{engine.name} SIGNAL {index} {option_type} — paper entry "
-                 f"{contract['symbol']} @ {entry}")
+        self.log(f"[EXECUTION] {engine.name} SIGNAL {index} {option_type} - paper entry "
+                 f"{contract['symbol']} @ {premium}")
         self.positions[engine.name] = {
             "engine": engine.name, "index": index, "contract": contract,
             "option_type": option_type, "entry": premium, "peak": premium,
@@ -182,14 +186,16 @@ class Runner:
         now = ist_now()
         saved = log_trade({
             "date": str(now.date()), "time": now.strftime("%H:%M:%S"),
-            "engine": engine.name, "index": pos["index"],
+            "opened_time": pos["opened"][11:19],
+            "engine": engine.name, "setup": SETUPS.get(engine.name, ""),
+            "index": pos["index"], "contract": contract["symbol"],
             "strike": contract["strike"], "option_type": pos["option_type"],
             "entry_premium": pos["entry"], "exit_premium": exit_premium,
             "lots": self.cfg["lot_size"], "lot_size": contract["lot_size"],
             "costs_inr": COSTS_PER_TRADE, "exit_reason": reason,
         })
         self.day_pnl += saved["pnl_inr"]
-        self.log(f"{engine.name} EXIT {pos['index']} {pos['option_type']} "
+        self.log(f"[EXECUTION] {engine.name} EXIT {pos['index']} {pos['option_type']} "
                  f"@ {exit_premium} ({reason}) PnL {saved['pnl_inr']}")
         return saved
 
@@ -212,6 +218,7 @@ class Runner:
                     ltp = float(row["ltp"])
                     self.last_quotes[name] = ltp
                     self.last_tick_at = time.time()
+                    self.tick_count += 1
                     self.samples[name].append((time.time(), ltp))
                     self.samples[name] = self.samples[name][-2000:]
                     s = self.session[name]
@@ -269,11 +276,19 @@ class Runner:
             "max_daily_loss_inr": self.cfg.get("max_daily_loss_inr"),
             "session": {k: {"high": v["high"], "low": v["low"]}
                         for k, v in self.session.items()},
+            "tick_count": self.tick_count,
             "open_positions": [
-                {"engine": p["engine"], "index": p["index"],
-                 "symbol": p["contract"]["symbol"],
+                {"engine": p["engine"], "setup": SETUPS.get(p["engine"], ""),
+                 "index": p["index"], "symbol": p["contract"]["symbol"],
+                 "strike": p["contract"]["strike"],
+                 "expiry": p["contract"]["expiry"],
                  "option_type": p["option_type"], "entry": p["entry"],
-                 "current": p.get("current"), "opened": p["opened"]}
+                 "current": p.get("current"), "opened": p["opened"],
+                 "qty": p["contract"]["lot_size"] * self.cfg["lot_size"],
+                 "sl_premium": round(p["entry"] * (1 - self.engines[p["engine"]].stop_loss_pct / 100), 2),
+                 "target_premium": round(p["entry"] * (1 + self.engines[p["engine"]].target_pct / 100), 2),
+                 "floating_pnl": (round((p["current"] - p["entry"]) * p["contract"]["lot_size"] * self.cfg["lot_size"], 2)
+                                  if p.get("current") else None)}
                 for p in self.positions.values()],
             "engines": {name: {"enabled": e.enabled,
                                "trades_today": e.trades_today,
@@ -295,7 +310,7 @@ class Runner:
                     self.last_error = None
             except Exception as exc:  # keep the runner alive, report honestly
                 self.last_error = str(exc)[:300]
-                self.log(f"ERROR: {self.last_error}")
+                self.log(f"[RISK] ERROR: {self.last_error}")
                 self.feed.jwt = None
             time.sleep(poll_seconds)
 

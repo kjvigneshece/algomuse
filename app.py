@@ -1,0 +1,85 @@
+"""AlgoMuse Python web app — paper trading dashboard.
+
+Standard library only, no dependencies to install:
+
+    python3 app.py            # http://localhost:8000
+
+Serves the dashboard page and a small JSON API:
+    GET  /              dashboard page
+    GET  /api/config    engine settings (engine/config.json)
+    GET  /api/trades    paper trades from the ledger
+    GET  /api/stats     honest scoreboard (win rate + avg win/loss,
+                        profit factor, drawdown)
+    POST /api/trades    log a paper trade (JSON body)
+
+Paper trading only. Real orders are locked; engines need a live
+options data feed (broker API) before they can fire automatically.
+"""
+
+import json
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlparse
+
+from engine.engines import load_config
+from engine.paper_ledger import load_trades, log_trade, stats
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DASHBOARD = os.path.join(ROOT, "dashboard", "index.html")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, code, body, content_type="application/json"):
+        data = body if isinstance(body, bytes) else body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _json(self, code, obj):
+        self._send(code, json.dumps(obj))
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path in ("/", "/index.html"):
+            with open(DASHBOARD, "rb") as f:
+                self._send(200, f.read(), "text/html; charset=utf-8")
+        elif path == "/api/config":
+            self._json(200, load_config())
+        elif path == "/api/trades":
+            self._json(200, load_trades())
+        elif path == "/api/stats":
+            self._json(200, stats(load_trades()))
+        elif path == "/api/health":
+            self._json(200, {"ok": True, "paper_only": True,
+                             "real_orders_locked": True,
+                             "data_feed": "waiting"})
+        else:
+            self._json(404, {"error": "not found"})
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        if path != "/api/trades":
+            return self._json(404, {"error": "not found"})
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            row = json.loads(self.rfile.read(length) or b"{}")
+            for field in ("date", "engine", "index", "entry_premium",
+                          "exit_premium", "lots", "lot_size"):
+                if field not in row:
+                    return self._json(400, {"error": f"missing {field}"})
+            saved = log_trade(row)
+            self._json(201, saved)
+        except (ValueError, KeyError) as exc:
+            self._json(400, {"error": str(exc)})
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8000"))
+    print(f"AlgoMuse paper dashboard: http://localhost:{port}")
+    print("PAPER TESTING ONLY — real orders locked, waiting for data feed")
+    HTTPServer(("0.0.0.0", port), Handler).serve_forever()

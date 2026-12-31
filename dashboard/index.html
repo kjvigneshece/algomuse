@@ -837,7 +837,7 @@ async function loadGraph(){
     graphView=graphCandles.length>90?
       [graphCandles.length-90,graphCandles.length]:null;
     $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
-    drawGraph();
+    drawGraph(); renderLw(graphCandles);
   }catch(e){$("graphInfo").textContent="Chart data unavailable: "+e;}
 }
 function graphZoom(f){

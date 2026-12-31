@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoMuse — Paper Trading Dashboard</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#0b0f14;color:#e6edf3}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+  .banner{background:#7a4d00;color:#ffe1a8;padding:10px 14px;border-radius:10px;font-weight:700;text-align:center}
+  .hero{font-size:44px;font-weight:800;margin:18px 0 4px}
+  .sub{color:#8b98a5}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+  .card{background:#131a22;border:1px solid #22303d;border-radius:14px;padding:14px}
+  .card h3{margin:0 0 6px}
+  .role{color:#8b98a5;font-size:13px;min-height:32px}
+  .on{color:#3fb950;font-weight:700}.wait{color:#d29922;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px;border-bottom:1px solid #22303d;text-align:left}
+  input,select{background:#0b0f14;color:#e6edf3;border:1px solid #22303d;border-radius:8px;padding:8px;margin:4px 4px 4px 0}
+  button{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+  .pos{color:#3fb950}.neg{color:#f85149}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner">PAPER TESTING ONLY — Real orders locked</div>
+  <div class="hero" id="todayPnl">₹0</div>
+  <div class="sub">Today paper P&amp;L · <span id="tradeCount">0 trades</span> · Win rate <span id="winRate">—</span></div>
+
+  <div class="grid" id="engines"></div>
+
+  <div class="card">
+    <h3>Scoreboard</h3>
+    <div id="score" class="sub">No paper trades logged yet. Win rate alone is not profit — avg win/loss, profit factor, costs and drawdown will show here.</div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>Log paper trade</h3>
+    <select id="fEngine"></select>
+    <select id="fIndex"><option>NIFTY</option><option>SENSEX</option></select>
+    <input id="fStrike" placeholder="Strike e.g. 25200 CE" size="14">
+    <input id="fEntry" type="number" step="0.05" placeholder="Entry premium">
+    <input id="fExit" type="number" step="0.05" placeholder="Exit premium">
+    <input id="fLotSize" type="number" placeholder="Lot size" value="65">
+    <input id="fCosts" type="number" placeholder="Costs ₹" value="50">
+    <button onclick="addTrade()">Add</button>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>Trades</h3>
+    <table><thead><tr><th>Date</th><th>Engine</th><th>Index</th><th>Strike</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </div>
+  <p class="sub">Engines: waiting for data feed (broker API). Basic draft logic in engine/config.json — update later.</p>
+</div>
+<script>
+const ENGINES=[
+ {name:"Legacy",role:"Trend following index options",sl:25,tgt:50,max:2},
+ {name:"Champion",role:"Momentum + premium align aana dhaan entry",sl:30,tgt:60,max:3},
+ {name:"Supreme",role:"Reversal at support/resistance",sl:25,tgt:50,max:2},
+ {name:"Expiry Blast",role:"Expiry-day engine only",sl:40,tgt:100,max:2},
+ {name:"Fire Bolt",role:"Fast breakout scalp",sl:20,tgt:30,max:3}];
+let trades=JSON.parse(localStorage.getItem("algomuse_trades")||"[]");
+const sel=document.getElementById("fEngine");
+ENGINES.forEach(e=>{const o=document.createElement("option");o.textContent=e.name;sel.appendChild(o);});
+function fmt(n){return (n<0?"-₹":"₹")+Math.abs(n).toLocaleString("en-IN");}
+function render(){
+  const today=new Date().toISOString().slice(0,10);
+  const t=trades.filter(x=>x.date===today);
+  const pnl=t.reduce((s,x)=>s+x.pnl,0);
+  const hero=document.getElementById("todayPnl");
+  hero.textContent=fmt(pnl); hero.className="hero "+(pnl>0?"pos":pnl<0?"neg":"");
+  document.getElementById("tradeCount").textContent=t.length+" trades today";
+  const wins=trades.filter(x=>x.pnl>0),losses=trades.filter(x=>x.pnl<0);
+  document.getElementById("winRate").textContent=trades.length?Math.round(100*wins.length/trades.length)+"%":"—";
+  document.getElementById("engines").innerHTML=ENGINES.map(e=>{
+    const et=t.filter(x=>x.engine===e.name),ep=et.reduce((s,x)=>s+x.pnl,0);
+    return `<div class="card"><h3>${e.name} <span class="on">ON</span></h3>
+      <div class="role">${e.role}</div>
+      <div>Today: ${et.length} trades · <span class="${ep>=0?"pos":"neg"}">${fmt(ep)}</span></div>
+      <div class="sub">SL ${e.sl}% · Target ${e.tgt}% · Max ${e.max}/day · 1 lot</div>
+      <div class="wait">Waiting for data feed</div></div>`;}).join("");
+  if(trades.length){
+    const avg=a=>a.length?a.reduce((s,x)=>s+x.pnl,0)/a.length:0;
+    const pf=losses.length?(wins.reduce((s,x)=>s+x.pnl,0)/Math.abs(losses.reduce((s,x)=>s+x.pnl,0))).toFixed(2):"—";
+    document.getElementById("score").textContent=
+      `Total ${fmt(trades.reduce((s,x)=>s+x.pnl,0))} · ${trades.length} trades · Avg win ${fmt(avg(wins))} · Avg loss ${fmt(avg(losses))} · Profit factor ${pf}`;
+  }
+  document.getElementById("rows").innerHTML=trades.slice().reverse().map(x=>
+    `<tr><td>${x.date}</td><td>${x.engine}</td><td>${x.index}</td><td>${x.strike}</td><td>${x.entry}</td><td>${x.exit}</td>
+     <td class="${x.pnl>=0?"pos":"neg"}">${fmt(x.pnl)}</td></tr>`).join("");
+}
+function addTrade(){
+  const entry=parseFloat(document.getElementById("fEntry").value),
+        exit=parseFloat(document.getElementById("fExit").value),
+        lot=parseFloat(document.getElementById("fLotSize").value||0),
+        costs=parseFloat(document.getElementById("fCosts").value||0);
+  if(isNaN(entry)||isNaN(exit)||!lot)return alert("Entry, exit, lot size fill pannunga");
+  trades.push({date:new Date().toISOString().slice(0,10),
+    engine:sel.value,index:document.getElementById("fIndex").value,
+    strike:document.getElementById("fStrike").value,entry,exit,
+    pnl:Math.round(((exit-entry)*lot-costs)*100)/100});
+  localStorage.setItem("algomuse_trades",JSON.stringify(trades));render();
+}
+render();
+</script>
+</body>
+</html>

@@ -116,3 +116,31 @@ def persistence_status():
     return {"github_token_set": bool(_token()), "repo": REPO,
             "branch": BRANCH,
             "durable": bool(_token())}
+
+
+_insight_sha = None
+
+
+def save_insight(insight):
+    """Publish data/insight.json to the data branch (auto, no prompt)."""
+    global _insight_sha
+    if not _token():
+        return False
+    try:
+        if _insight_sha is None:
+            try:
+                _insight_sha = _api(
+                    "GET", f"/contents/data/insight.json?ref={BRANCH}").get("sha")
+            except Exception:
+                _insight_sha = None
+        body = {"message": "AI agent insight", "branch": BRANCH,
+                "content": base64.b64encode(
+                    json.dumps(insight).encode()).decode()}
+        if _insight_sha:
+            body["sha"] = _insight_sha
+        result = _api("PUT", "/contents/data/insight.json", body)
+        _insight_sha = (result.get("content") or {}).get("sha")
+        return True
+    except Exception:
+        _insight_sha = None
+        return False

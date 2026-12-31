@@ -12,7 +12,8 @@ from datetime import datetime, timedelta, timezone
 
 from engine.engines import PaperEngine, load_config
 from engine.paper_ledger import log_trade
-from engine.persistence import load_state, persistence_status, save_state
+from engine.persistence import (load_state, persistence_status, save_insight,
+                                save_state)
 
 IST = timezone(timedelta(hours=5, minutes=30))
 INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"),
@@ -57,6 +58,8 @@ class Runner:
         self.last_error = None
         self.events = deque(maxlen=200)
         self._candle_cache = {}
+        self._last_insight_at = 0
+        self.latest_insight = None
         self.log("Runner initialised — paper only, real orders locked")
         self.running = False
         self._instruments = None
@@ -639,6 +642,42 @@ class Runner:
             "events": list(self.events)[-80:],
         }
 
+    def _maybe_publish_insight(self):
+        """Auto insight every 15 min in market hours, English, dots."""
+        now = ist_now()
+        if not market_open(now) or time.time() - self._last_insight_at < 900:
+            return
+        self._last_insight_at = time.time()
+        analysis = self.analysis()["indices"]
+        lines, suggestion = [], "WAIT"
+        for index in TRADE_INDICES:
+            a = analysis[index]
+            if a.get("spot") is None:
+                continue
+            score = a["score"]
+            dot, trend = (("🟢", "TRENDING UP") if score >= 2 else
+                          ("🔴", "TRENDING DOWN") if score <= -2 else
+                          ("🟡", "SIDEWAYS"))
+            ind = a.get("indicators") or {}
+            bits = [f"{dot} {index} {a['spot']:,.0f} · {trend}"]
+            if ind.get("rsi") is not None:
+                bits.append(f"RSI {ind['rsi']:.0f}")
+            if ind.get("vs_vwap_pct") is not None:
+                bits.append("Above VWAP" if ind["vs_vwap_pct"] >= 0
+                            else "Below VWAP")
+            lines.append(" · ".join(bits))
+            if a["suggestion"] in ("BUY CE", "BUY PE"):
+                suggestion = a["suggestion"] + f" ({index})"
+        if not lines:
+            return
+        lines.append(f"▸ {suggestion}")
+        self.latest_insight = {
+            "insight": "\n".join(lines),
+            "suggestion": suggestion.split(" ")[0] if suggestion != "WAIT"
+                          else "WAIT",
+            "published_at": now.strftime("%Y-%m-%d %H:%M IST")}
+        save_insight(self.latest_insight)
+
     def run_forever(self, poll_seconds=2):
         self.running = True
         while True:
@@ -648,6 +687,7 @@ class Runner:
                         self.feed.login()
                         self.log("Angel One login OK - market data connected")
                     self.tick()
+                    self._maybe_publish_insight()
                     self.last_error = None
             except Exception as exc:  # keep the runner alive, report honestly
                 self.last_error = str(exc)[:300]

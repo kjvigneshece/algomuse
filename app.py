@@ -101,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:
                     self._json(502, {"error": str(exc)[:200]})
         elif path == "/api/ai-insight":
+            if RUNNER is not None and RUNNER.latest_insight:
+                return self._json(200, RUNNER.latest_insight)
             # thambi (the AI agent) publishes insight.json to the
             # algomuse-data branch; the dashboard reads it from GitHub.
             import urllib.request

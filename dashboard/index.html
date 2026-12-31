@@ -1100,7 +1100,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const trend=bull>bear+2?"🟢 TRENDING UP":bear>bull+2?"🔴 TRENDING DOWN":"🟡 SIDEWAYS";
     $("newsTrend").textContent=trend;
     $("newsTrendNote").textContent="Bullish news "+bull+" · Bearish news "+bear+" · FII +₹1,493 Cr, DII +₹1,283 Cr (31 Dec) — both net buyers support the trend.";
-    fetch("/api/candles?index=NIFTY&interval=15&days=1").then(r=>r.json()).then(d=>{
+    fetch("/api/candles?index=NIFTY&interval=15&days=30").then(r=>r.json()).then(d=>{
       const byDay={};(d.candles||[]).forEach(c=>byDay[c.time.slice(0,5)]=c.close);
       window._newsCloses=(d.candles||[]).map(c=>c.close);window._newsTimes=(d.candles||[]).map(c=>c.time);}).catch(()=>{});
     const cv=$("newsChart"); if(cv){const c=cv.getContext("2d");
@@ -1118,8 +1118,8 @@ document.addEventListener("DOMContentLoaded",()=>{
         if(hit){const titles=(window._newsTitles||[]);
           $("newsDotInfo").textContent=hit[0]+": "+(titles[hit[1]]||titles[0]||"News");}};
       c.fillStyle="#94a3b8";c.font="14px sans-serif";
-      c.fillText("Today 15-min Nifty · dots at news time · 🟢 Bullish 🔴 Bearish",60,20);
-      ["09:15","10:15","11:15","12:15","13:15","14:15","15:15"].forEach((d,i)=>
+      c.fillText("Last 1 month · 15-min Nifty · dots connected · 🟢 Bullish 🔴 Bearish",60,20);
+      ["Week 1","Week 2","Week 3","Week 4","","",""].forEach((d,i)=>
         c.fillText(d,35+i*130,175));}
   }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}
 

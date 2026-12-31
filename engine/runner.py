@@ -570,6 +570,32 @@ class Runner:
                  f"{self.cfg['max_daily_loss_inr']}, auto-stop "
                  f"{'ON' if self.cfg.get('auto_stop', True) else 'OFF'}")
 
+    def symbol_search(self, q):
+        if not hasattr(self, "_scrips"):
+            from feed.angel_one import AngelOneFeed
+            self._scrips = AngelOneFeed.scrip_master()
+        q = q.upper()
+        out = []
+        for r in self._scrips:
+            sym = str(r.get("symbol", ""))
+            if q in sym.upper():
+                out.append({"symbol": sym, "name": r.get("name"),
+                            "token": str(r.get("token")),
+                            "exchange": r.get("exch_seg"),
+                            "expiry": r.get("expiry"), "strike": r.get("strike")})
+                if len(out) >= 30:
+                    break
+        return out
+
+    def candles_token(self, exchange, token, interval="ONE_MINUTE", days=1):
+        now = datetime.now(IST)
+        start = now.replace(hour=9, minute=15, second=0, microsecond=0)
+        if now < start:
+            start = start - timedelta(days=1)
+        rows = self.feed.candles(exchange, token, interval, start, now)
+        return [{"time": r[0][5:16].replace("T", " "), "open": r[1],
+                 "high": r[2], "low": r[3], "close": r[4]} for r in rows]
+
     def candles(self, index, interval="ONE_MINUTE", days=1):
         """Today's OHLC candles for the Graph tab, cached 60s."""
         import time as _time

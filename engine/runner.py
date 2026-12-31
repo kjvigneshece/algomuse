@@ -283,10 +283,12 @@ class Runner:
                     s = self.session[name]
                     s["high"] = ltp if s["high"] is None else max(s["high"], ltp)
                     s["low"] = ltp if s["low"] is None else min(s["low"], ltp)
+        # Kill switch ON = loss cap active: square off + stop ONLY
+        # when day loss reaches the cap. OFF = no cap at all.
         self.auto_stop_active = bool(
-            self.cfg.get("auto_stop", True) and
+            self.cfg.get("kill_switch") and
             self.day_pnl <= -abs(self.cfg["max_daily_loss_inr"]))
-        kill = self.cfg.get("kill_switch") or self.auto_stop_active
+        kill = self.auto_stop_active
         square_off = (now.hour, now.minute) >= (15, 20)
         for engine in self.engines.values():
             if engine.name in self.positions:
@@ -539,7 +541,14 @@ class Runner:
 
     def set_kill_switch(self, on):
         self.cfg["kill_switch"] = bool(on)
-        self.log(f"KILL SWITCH {'ON - all engines stopped, positions square off' if on else 'OFF - engines free to trade'} by user")
+        self.log(f"KILL SWITCH {'ON - cap active, square off at cap' if on else 'OFF - no cap, engines free'} by user")
+
+    def flatten(self):
+        """Emergency: close every open paper position now."""
+        closed = [self._close(self.engines[k], "EMERGENCY_FLATTEN")
+                  for k in list(self.positions)]
+        self.log("[RISK] EMERGENCY FLATTEN by user")
+        return {"ok": True, "closed": len(closed)}
 
     def set_risk(self, max_daily_loss=None, auto_stop=None):
         if max_daily_loss is not None:

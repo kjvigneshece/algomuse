@@ -103,22 +103,12 @@
           <button class="btn" id="killOff" style="background:#1d7a44" onclick="setKill(false)">OFF</button>
           <span id="killState" style="font-weight:700"></span>
         </div>
-        <div class="note" style="margin-top:6px">ON = engines stop, open positions square off. OFF = no control, engines trade freely.</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px">
-          <b>Daily loss auto-stop</b>
-          <button class="btn" id="autoOn" onclick="setAuto(true)">ON</button>
-          <button class="btn" id="autoOff" onclick="setAuto(false)">OFF</button>
-          <span id="autoState" style="font-weight:700"></span>
-        </div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
-          <label class="note">Cap ₹</label>
+          <label class="note">Loss cap ₹</label>
           <input id="capInput" type="number" min="0" step="500" style="width:110px">
           <button class="btn" onclick="saveCap()">Save</button>
         </div>
-        <div style="margin-top:14px">
-          <button class="btn" style="background:#7a4d1d" onclick="resetDay()">↺ Fresh start (clear today)</button>
-          <div class="note" style="margin-top:6px">Clears today's trades, positions, counts and PnL. Today's trades are archived, not deleted.</div>
-        </div>
+        <div class="note" style="margin-top:8px;line-height:1.7">ON = cap active. Positions square off only when day loss reaches the cap. OFF = no cap, trade freely.</div>
       </div>
       <div class="card">
         <div class="label">System Readiness</div>
@@ -231,7 +221,7 @@
     <div class="card" style="margin-top:14px">
       <div class="label">System Health &amp; Emergency Controls</div>
       <div class="note" id="consoleHealth" style="margin:8px 0"></div>
-      <button class="btn" style="background:#b42318" onclick="toggleKill()">⛔ Emergency flatten (kill switch)</button>
+      <button class="btn" style="background:#b42318" onclick="flatten()">⛔ Emergency flatten (close all now)</button>
     </div>
   </section>
 
@@ -595,15 +585,12 @@ function render(){
     pts.forEach((v,i)=>{const x=i*(cv.width-8)/(pts.length-1)+4;
       const y=cv.height-6-(v-mn)/rg*(cv.height-12);
       i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();});
-  const ks=runner&&runner.kill_switch, as=runner&&runner.auto_stop;
-  $("riskNote").innerHTML="Day PnL <b>"+fmt(runner?runner.day_pnl_inr:0)+"</b> · Cap "+
-    fmt(runner&&runner.max_daily_loss_inr||2500)+" · Square-off 3:20 PM"+
-    (runner&&runner.auto_stop_active?' · <b style="color:#ff5c5c">AUTO-STOP ACTIVE (cap reached)</b>':"");
-  $("killState").textContent=ks?"🔴 ON — stopped":"🟢 OFF — trading allowed";
+  const ks=runner&&runner.kill_switch;
+  $("riskNote").innerHTML="Day PnL <b>"+fmt(runner?runner.day_pnl_inr:0)+"</b> · Square-off 3:20 PM"+
+    (runner&&runner.auto_stop_active?' · <b style="color:#ff5c5c">CAP REACHED — squared off</b>':"");
+  $("killState").textContent=ks?"🔴 ON — cap "+fmt(runner.max_daily_loss_inr):"🟢 OFF — no cap";
   $("killState").style.color=ks?"#ff5c5c":"#2ee06f";
   $("killOn").style.opacity=ks?1:0.45; $("killOff").style.opacity=ks?0.45:1;
-  $("autoState").textContent=as?"ON":"OFF — no loss limit";
-  $("autoOn").style.opacity=as?1:0.45; $("autoOff").style.opacity=as?0.45:1;
   if(document.activeElement!==$("capInput"))
     $("capInput").value=runner?runner.max_daily_loss_inr:2500;
   const byDay={}; let cum=0; const points=[];
@@ -658,10 +645,13 @@ async function toggleEngine(name,enabled){
   await fetch("/api/engines",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({name,enabled})}); refresh();}
 async function setKill(on){
-  if(on&&!confirm("Kill switch ON? All engines stop and open paper positions square off."))return;
+  if(on&&!confirm("Kill switch ON? Cap active — square off only when day loss reaches the cap."))return;
   await fetch("/api/kill-switch",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({on})}); refresh();}
-async function toggleKill(){ setKill(!(runner&&runner.kill_switch)); }
+async function flatten(){
+  if(!confirm("Close ALL open paper positions now?"))return;
+  await fetch("/api/flatten",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  refresh();}
 async function setAuto(on){
   if(!on&&!confirm("Auto-stop OFF? Engines keep trading with no daily loss limit."))return;
   await fetch("/api/risk",{method:"POST",headers:{"Content-Type":"application/json"},

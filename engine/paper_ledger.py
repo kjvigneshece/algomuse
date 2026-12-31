@@ -8,7 +8,8 @@ import csv
 import os
 
 LEDGER_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "ledger.csv")
-FIELDS = ["date", "time", "engine", "index", "strike", "option_type",
+FIELDS = ["date", "time", "opened_time", "engine", "setup", "index",
+          "contract", "strike", "option_type",
           "entry_premium", "exit_premium", "lots", "lot_size",
           "costs_inr", "pnl_inr", "result", "exit_reason"]
 

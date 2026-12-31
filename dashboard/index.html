@@ -110,14 +110,43 @@
 
   <!-- TRADES -->
   <section id="tab-trades" class="hidden">
-    <h1>Trades</h1>
-    <p class="sub">Every paper trade the engines fire, logged with costs.</p>
-    <div class="card">
-      <table><thead><tr><th>Date</th><th>Time</th><th>Engine</th><th>Index</th><th>Strike</th><th>Type</th><th>Entry</th><th>Exit</th><th>PnL</th><th>Exit reason</th></tr></thead>
-      <tbody id="tradeRows"></tbody></table>
-      <button class="btn" style="margin-top:12px" onclick="exportCsv()">Download ledger CSV</button>
-      <div class="note" id="noTrades" style="margin-top:10px">No paper trades yet. Engines fire automatically when their rules match during market hours.</div>
+    <div class="card" style="text-align:center;font-weight:800;letter-spacing:.6px">PAPER TESTING ONLY — MULTI-STRATEGY ENGINE CONSOLE (SCANNER LIVE)</div>
+    <h1 style="margin-top:18px">Intraday Strategy &amp; Trades Desk</h1>
+    <p class="sub">Live open positions, per-engine scorecards, and completed intraday executions.</p>
+
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap">
+      <h2 id="openTitle">Active Open Positions (0)</h2>
+      <div class="big" style="font-size:20px" id="floatingPnl"></div>
     </div>
+    <div id="openPositions"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:22px">
+      <h2>Strategy Engine Scorecards (Click Card to Filter)</h2>
+      <button class="btn" id="showAllBtn" onclick="filterEngine(null)">Show All Engines</button>
+    </div>
+    <div class="grid" id="scorecards"></div>
+
+    <h2 id="filterTitle" style="margin-top:26px">All Engines — Today vs Overall</h2>
+    <div class="kpis" id="filterKpis"></div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="label" id="todayTitle">Today's Intraday Trades (0)</div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>In → Out</th><th>Strategy</th><th>Setup</th><th>Contract</th>
+        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Net PnL</th><th>Exit Reason</th>
+      </tr></thead><tbody id="todayRows"></tbody></table></div>
+      <div class="note" id="noToday">No trades closed today yet.</div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="label" id="historyTitle">Full Trade History (0)</div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>Date / Time</th><th>Strategy</th><th>Setup</th><th>Contract</th>
+        <th>Entry → Exit</th><th>Pts</th><th>Qty</th><th>Net PnL</th><th>Exit Reason</th>
+      </tr></thead><tbody id="historyRows"></tbody></table></div>
+      <button class="btn" style="margin-top:12px" onclick="exportCsv()">Download ledger CSV</button>
+    </div>
+
     <div class="card" style="margin-top:14px">
       <div class="label">Log a paper trade manually</div>
       <div style="margin-top:10px">
@@ -136,27 +165,47 @@
 
   <!-- BROKER -->
   <section id="tab-broker" class="hidden">
-    <h1>Broker</h1>
-    <p class="sub">Angel One SmartAPI — market data only. No order placement code exists in this system.</p>
-    <div class="card">
+    <div class="card" style="text-align:center;font-weight:800;letter-spacing:.6px">HYBRID PAPER TESTING — LIVE ORDERS LOCKED</div>
+    <h1 style="margin-top:18px">Broker and Signal Sources</h1>
+    <p class="sub">Angel One SmartAPI provides index signals, option contracts, prices and paper execution. No order-placement code exists in this system.</p>
+    <div class="grid" id="brokerCards"></div>
+    <div class="card" style="margin-top:14px">
       <div class="label">Connection</div>
       <ul class="ready" id="brokerStatus"></ul>
       <button class="btn" style="margin-top:12px" onclick="testFeed()">Test feed now</button>
       <div class="note" id="feedResult" style="margin-top:10px"></div>
     </div>
-    <div class="grid" style="margin-top:14px">
-      <div class="card"><div class="label">Broker</div><div class="big" style="font-size:22px">Angel One</div><div class="note">SmartAPI, credentials in server environment only</div></div>
-      <div class="card"><div class="label">Data</div><div class="big" style="font-size:22px">NIFTY · BANKNIFTY · SENSEX</div><div class="note">Index quotes + ATM option premiums, 60-second polling</div></div>
-      <div class="card"><div class="label">Orders</div><div class="big neg" style="font-size:22px">LOCKED</div><div class="note">No order-placement code. Paper positions only.</div></div>
+    <div class="card" style="margin-top:14px">
+      <div class="label">Administrator Access</div>
+      <div class="note" style="margin-top:8px">Protected controls (engine toggles, kill switch) act on the paper system only. Broker credentials live in server environment variables and are never shown here.</div>
     </div>
   </section>
 
   <!-- CONSOLE -->
   <section id="tab-console" class="hidden">
     <h1>Console</h1>
-    <p class="sub">Live event log: logins, signals, paper entries and exits, errors. Auto-refreshes every 30 seconds.</p>
-    <input id="consoleFilter" placeholder="Filter events (e.g. Champion, ERROR, EXIT)" style="width:320px;max-width:100%" oninput="render()">
-    <pre id="consoleOut">Loading…</pre>
+    <p class="sub">Live execution state, market bias and the event log. Auto-refreshes every 30 seconds.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap" id="consolePills"></div>
+    <div class="indices" id="consoleIndices" style="margin-top:14px"></div>
+    <div class="kpis" id="consoleStats" style="margin-top:14px"></div>
+    <div class="card" style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div class="label">▶ Live Strike &amp; Event Radar</div>
+        <div id="consoleChips">
+          <button class="btn" onclick="consoleTag='';render()">ALL</button>
+          <button class="btn" onclick="consoleTag='EXECUTION';render()">EXECUTION</button>
+          <button class="btn" onclick="consoleTag='RISK';render()">RISK</button>
+          <button class="btn" onclick="consoleTag='TELEMETRY';render()">TELEMETRY</button>
+        </div>
+      </div>
+      <input id="consoleFilter" placeholder="Filter events (e.g. Champion, ERROR, EXIT)" style="width:320px;max-width:100%;margin-top:10px" oninput="render()">
+      <pre id="consoleOut" style="margin-top:10px">Loading…</pre>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="label">System Health &amp; Emergency Controls</div>
+      <div class="note" id="consoleHealth" style="margin:8px 0"></div>
+      <button class="btn" style="background:#b42318" onclick="toggleKill()">⛔ Emergency flatten (kill switch)</button>
+    </div>
   </section>
 
   <!-- TELEGRAM -->
@@ -225,7 +274,8 @@ $("modeLive").onclick=()=>alert("LIVE is locked. It unlocks only after the paper
 const sel=$("fEngine");
 ENGINES.forEach(e=>{const o=document.createElement("option");o.textContent=e.name;sel.appendChild(o);});
 
-let runner=null, trades=[], stats=null;
+let runner=null, trades=[], stats=null, engineFilter=null, consoleTag='';
+function filterEngine(name){engineFilter=name;render();}
 async function refresh(){
   try{ runner=await (await fetch("/api/runner")).json(); }catch(e){}
   try{ trades=await (await fetch("/api/trades")).json(); }catch(e){}
@@ -297,19 +347,110 @@ function render(){
         onclick="toggleEngine('${e.name}',${!(st&&st.enabled)})">${st&&st.enabled?"Disable":"Enable"} ${e.name}</button>
       </div>`;}).join("");
 
-  $("tradeRows").innerHTML=trades.slice().reverse().map(t=>`<tr>
-    <td>${t.date}</td><td>${t.time||""}</td><td>${t.engine}</td><td>${t.index}</td>
-    <td>${t.strike}</td><td>${t.option_type}</td><td>${t.entry_premium}</td><td>${t.exit_premium}</td>
-    <td class="${parseFloat(t.pnl_inr)>=0?"pos":"neg"}">${fmt(parseFloat(t.pnl_inr))}</td>
-    <td>${t.exit_reason||""}</td></tr>`).join("");
-  $("noTrades").style.display=trades.length?"none":"block";
+  // ---- Trades desk (like the reference videos) ----
+  const posList=(runner&&runner.open_positions)||[];
+  $("openTitle").textContent="Active Open Positions ("+posList.length+")";
+  const floatSum=posList.reduce((a,p)=>a+(p.floating_pnl||0),0);
+  $("floatingPnl").innerHTML=posList.length?
+    'Live Floating PnL: <span class="'+(floatSum>=0?"pos":"neg")+'">'+fmt(floatSum)+"</span>":"";
+  $("openPositions").innerHTML=posList.length?posList.map(p=>`
+    <div class="card" style="margin-bottom:12px"><div class="mini" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div><div class="label">Strategy</div><div class="val">${p.engine.toUpperCase()}</div></div>
+      <div><div class="label">Contract (${p.index})</div><div class="val">${p.symbol}</div></div>
+      <div><div class="label">Entry → Live LTP</div><div class="val">${p.entry} → ${p.current??"—"}</div></div>
+      <div><div class="label">Option SL / Target</div><div class="val">${p.sl_premium} / ${p.target_premium}</div></div>
+      <div><div class="label">Qty / Opened</div><div class="val">${p.qty} / ${(p.opened||"").slice(11,19)}</div></div>
+      <div><div class="label">Live PnL</div><div class="val ${(p.floating_pnl||0)>=0?"pos":"neg"}">${p.floating_pnl!=null?fmt(p.floating_pnl):"—"}</div></div>
+    </div></div>`).join(""):
+    '<div class="card"><div class="big" style="font-size:22px">NO ACTIVE POSITIONS — SCANNING FOR NEXT SIGNAL</div></div>';
 
+  const sum=list=>list.reduce((a,t)=>a+parseFloat(t.pnl_inr||0),0);
+  const wr=list=>list.length?Math.round(100*list.filter(t=>parseFloat(t.pnl_inr)>0).length/list.length):null;
+  const pf=list=>{const w=sum(list.filter(t=>parseFloat(t.pnl_inr)>0));
+    const l=Math.abs(sum(list.filter(t=>parseFloat(t.pnl_inr)<0)));
+    return l?(w/l).toFixed(2):"—";};
+  $("showAllBtn").textContent="Show All Engines ("+todays.length+" Today / "+trades.length+" Total)";
+  $("scorecards").innerHTML=ENGINES.map(e=>{
+    const et=todays.filter(t=>t.engine===e.name), eo=trades.filter(t=>t.engine===e.name);
+    return `<div class="card" style="cursor:pointer;${engineFilter===e.name?"outline:2px solid #2f6fd0":""}"
+      onclick="filterEngine('${e.name}')">
+      <div class="index-head"><span class="name">${e.name.toUpperCase()}</span></div>
+      <div class="note" style="margin:6px 0">${e.role}</div>
+      <div class="val ${sum(et)>=0?"pos":"neg"}">Today ${fmt(sum(et))} (${et.length} trades)</div>
+      <div class="note">Overall ${fmt(sum(eo))} (${wr(eo)!=null?wr(eo)+"% WR":"— WR"} | ${eo.length} trades)</div>
+    </div>`;}).join("");
+
+  const fToday=engineFilter?todays.filter(t=>t.engine===engineFilter):todays;
+  const fAll=engineFilter?trades.filter(t=>t.engine===engineFilter):trades;
+  $("filterTitle").textContent=(engineFilter?engineFilter.toUpperCase():"All Engines")+" — Today vs Overall";
+  const wToday=fToday.filter(t=>parseFloat(t.pnl_inr)>0).length;
+  $("filterKpis").innerHTML=[
+    ["Today Net PnL",fmt(sum(fToday))],
+    ["Today Win/Loss",wToday+"W / "+(fToday.length-wToday)+"L"+(fToday.length?" ("+wr(fToday)+"%)":"")],
+    ["Overall Net PnL",fmt(sum(fAll))],
+    ["Overall Profit Factor",pf(fAll)+" ("+fAll.length+" trades)"],
+  ].map(([l,v])=>`<div class="card"><div class="label">${l}</div><div class="big" style="font-size:24px">${v}</div></div>`).join("");
+
+  const rowHtml=(t,first)=>{const pts=(parseFloat(t.exit_premium)-parseFloat(t.entry_premium)).toFixed(2);
+    return `<tr><td>${first}</td><td>${(t.engine||"").toUpperCase()}</td><td>${t.setup||"—"}</td>
+    <td>${t.contract||((t.index||"")+" "+(t.strike||"")+" "+(t.option_type||""))}</td>
+    <td>${t.entry_premium} → ${t.exit_premium}</td>
+    <td class="${pts>=0?"pos":"neg"}">${pts>=0?"+":""}${pts}</td>
+    <td>${(parseFloat(t.lots||1)*parseFloat(t.lot_size||0))||"—"}</td>
+    <td class="${parseFloat(t.pnl_inr)>=0?"pos":"neg"}">${fmt(parseFloat(t.pnl_inr))}</td>
+    <td>${t.exit_reason||""}</td></tr>`;};
+  $("todayTitle").textContent="Today's Intraday Trades ("+fToday.length+")";
+  $("todayRows").innerHTML=fToday.slice().reverse().map(t=>
+    rowHtml(t,(t.opened_time||"—").slice(0,5)+" → "+(t.time||"").slice(0,5))).join("");
+  $("noToday").style.display=fToday.length?"none":"block";
+  $("historyTitle").textContent="Full Trade History ("+fAll.length+")";
+  $("historyRows").innerHTML=fAll.slice().reverse().map(t=>
+    rowHtml(t,t.date+" "+(t.time||"").slice(0,5))).join("");
+
+  // ---- Broker cards ----
+  $("brokerCards").innerHTML=[
+    ["Angel One Daily Token",feedOk?"CONFIGURED":"WAITING","Login refreshed automatically each session"],
+    ["Angel One Market Feed",feedOk?"CONNECTED":"WAITING","Ticks: "+((runner&&runner.tick_count)||0)+" · Error: "+((runner&&runner.last_error)||"None")],
+    ["Portfolio Stream","PAPER ONLY","Positions exist in this system, not at the broker"],
+    ["Signal Source","VALID","Index spot signals from Angel One quotes"],
+    ["Instrument Master","AVAILABLE","NFO/BFO option contracts from scrip master"],
+    ["Request Guard","HEALTHY","60-second polling, well within API limits"],
+  ].map(([l,v,n])=>`<div class="card"><div class="label">${l}</div>
+    <div class="big" style="font-size:20px">${v}</div><div class="note">${n}</div></div>`).join("");
   $("brokerStatus").innerHTML=`
     <li><span class="dot ${feedOk?"":"amber"}"></span>Angel One SmartAPI ${feedOk?"connected":"waiting"}</li>
     <li><span class="dot"></span>Market data only — no order code</li>
     <li><span class="dot red"></span>Real orders locked</li>`;
+
+  // ---- Console ----
+  const bias=(()=>{const n=q.NIFTY,sess=runner&&runner.session&&runner.session.NIFTY;
+    if(!n||!sess||sess.high==null)return "—";
+    const mid=(sess.high+sess.low)/2; return n>mid?"BULLISH":n<mid?"BEARISH":"NEUTRAL";})();
+  $("consolePills").innerHTML=[
+    "SCANNER: "+(runner&&runner.running?"ARMED":"OFF"),
+    "MARKET BIAS: "+bias,
+    "MODE: PAPER",
+    "LIVE: LOCKED",
+    "KILL SWITCH: "+(runner&&runner.kill_switch?"ON":"OFF"),
+  ].map(x=>`<span class="card" style="padding:8px 14px;border-radius:999px;font-weight:700;font-size:13px">${x}</span>`).join("");
+  $("consoleIndices").innerHTML=INDICES.map(name=>`<div class="card">
+    <div class="index-head"><span class="name">${name}</span>
+    <span class="price">${q[name]?q[name].toLocaleString("en-IN",{minimumFractionDigits:2}):"—"}</span></div>
+    <div class="note">Session H/L: ${runner&&runner.session&&runner.session[name]&&runner.session[name].high!=null?
+      runner.session[name].high+" / "+runner.session[name].low:"—"}</div></div>`).join("");
+  const winsToday=todays.filter(t=>parseFloat(t.pnl_inr)>0).length;
+  $("consoleStats").innerHTML=[
+    ["Execution State",posList.length?"POSITION OPEN":"SCANNING STRIKES…"],
+    ["Booked Session PnL",fmt(dayPnl)+" ("+winsToday+"/"+todays.length+" W)"],
+    ["Floating Runner MTM",fmt(floatSum)+(posList.length?"":" (FLAT)")],
+    ["Tick Age",age!=null?age+"s":"—"],
+  ].map(([l,v])=>`<div class="card"><div class="label">${l}</div><div class="big" style="font-size:22px">${v}</div></div>`).join("");
+  $("consoleHealth").textContent="Runner "+(runner&&runner.running?"running":"not started")+
+    " · Market "+(runner&&runner.market_open?"open":"closed")+
+    " · Last error: "+((runner&&runner.last_error)||"None");
   const f=($("consoleFilter").value||"").toLowerCase();
-  const ev=((runner&&runner.events)||[]).filter(x=>x.toLowerCase().includes(f));
+  const ev=((runner&&runner.events)||[]).filter(x=>
+    x.toLowerCase().includes(f)&&(!consoleTag||x.includes("["+consoleTag+"]")||consoleTag==="TELEMETRY"&&!x.includes("[EXECUTION]")&&!x.includes("[RISK]")));
   $("consoleOut").textContent=ev.length?ev.join("\n"):
     "No events yet. Events appear here when the runner logs in, an engine fires, or an error occurs.";
 

@@ -277,7 +277,6 @@
           <option value="FIFTEEN_MINUTE">15m</option>
           <option value="ONE_HOUR">1h</option>
         </select>
-        <button class="btn" onclick="graphReset()" title="Reset zoom">⟲</button>
         <span class="note" id="graphInfo" style="display:none"></span>
       </div>
       <input type="checkbox" id="indEma" checked style="display:none"><input type="checkbox" id="indVwap" checked style="display:none"><input type="checkbox" id="indRsi" checked style="display:none"><div id="tvChart" style="height:560px;margin-top:10px"></div>
@@ -728,7 +727,7 @@ function setTf(iv){$("graphInterval").value=iv;
   loadGraph();}
 function loadTv(){
   const sym=$("graphSymbol").value;
-  const tvSym="CAPITALCOM:NIFTY50";
+  const tvSym="BSE:SENSEX";
   const iv=$("graphInterval").value;
   const tvIv=iv==="ONE_MINUTE"?"1":iv==="FIVE_MINUTE"?"5":
     iv==="FIFTEEN_MINUTE"?"15":"60";

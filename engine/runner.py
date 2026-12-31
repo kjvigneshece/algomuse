@@ -194,7 +194,9 @@ class Runner:
         saved = log_trade({
             "date": str(now.date()), "time": now.strftime("%H:%M:%S"),
             "opened_time": pos["opened"][11:19],
-            "engine": engine.name, "setup": SETUPS.get(engine.name, ""),
+            "engine": engine.name,
+            "setup": SETUPS.get(engine.name, "AI_ANALYSIS"
+                                if engine.name.startswith("AI Manual") else ""),
             "index": pos["index"], "contract": contract["symbol"],
             "strike": contract["strike"], "option_type": pos["option_type"],
             "entry_premium": pos["entry"], "exit_premium": exit_premium,
@@ -326,30 +328,42 @@ class Runner:
     def manual_buy(self, index, option_type, lots=1,
                    stop_loss_pct=25, target_pct=50):
         """Open a PAPER position from the AI Analysis tab. Live stays locked."""
-        if "AI Manual" in self.positions:
-            return {"ok": False, "error": "AI Manual position already open"}
+        key = f"AI Manual {index}"
+        if key in self.positions:
+            return {"ok": False,
+                    "error": f"AI Manual {index} position already open"}
         spot = self.last_quotes.get(index)
         if spot is None:
             return {"ok": False, "error": "no live quote yet"}
-        engine = self.engines["AI Manual"]
+        if key not in self.engines:
+            self.engines[key] = PaperEngine({
+                "name": key, "enabled": False,
+                "role": "Manual trades from AI Analysis tab",
+                "entry_trigger": "User presses BUY",
+                "index": [index], "stop_loss_pct": 25, "target_pct": 50,
+                "trailing_stop_loss_pct": 15, "max_trades_per_day": 99})
+        engine = self.engines[key]
         engine.stop_loss_pct = float(stop_loss_pct)
         engine.target_pct = float(target_pct)
         before = len(self.positions)
         self._open(engine, index, option_type)
         if len(self.positions) == before:
             return {"ok": False, "error": "could not open (no contract/premium)"}
-        pos = self.positions["AI Manual"]
+        pos = self.positions[key]
         pos["lots"] = int(lots)
-        self.log(f"[EXECUTION] AI Manual PAPER BUY {index} {option_type} "
+        self.log(f"[EXECUTION] {key} PAPER BUY {index} {option_type} "
                  f"{pos['contract']['symbol']} @ {pos['entry']} x{lots} lot(s), "
                  f"SL {stop_loss_pct}% target {target_pct}%")
         return {"ok": True, "position": self.status()["open_positions"][-1]}
 
-    def manual_sell(self):
-        if "AI Manual" not in self.positions:
-            return {"ok": False, "error": "no AI Manual position open"}
-        saved = self._close(self.engines["AI Manual"], "MANUAL_SELL")
-        return {"ok": True, "trade": saved}
+    def manual_sell(self, index=None):
+        keys = [k for k in self.positions if k.startswith("AI Manual")
+                and (index is None or k == f"AI Manual {index}")]
+        if not keys:
+            return {"ok": False,
+                    "error": f"no AI Manual {index or ''} position open".strip()}
+        saved = [self._close(self.engines[k], "MANUAL_SELL") for k in keys]
+        return {"ok": True, "trade": saved[-1], "trades": saved}
 
     def set_engine_enabled(self, name, enabled):
         engine = self.engines.get(name)
@@ -379,7 +393,9 @@ class Runner:
                         for k, v in self.session.items()},
             "tick_count": self.tick_count,
             "open_positions": [
-                {"engine": p["engine"], "setup": SETUPS.get(p["engine"], ""),
+                {"engine": p["engine"],
+                 "setup": SETUPS.get(p["engine"], "AI_ANALYSIS"
+                                     if p["engine"].startswith("AI Manual") else ""),
                  "index": p["index"], "symbol": p["contract"]["symbol"],
                  "strike": p["contract"]["strike"],
                  "expiry": p["contract"]["expiry"],

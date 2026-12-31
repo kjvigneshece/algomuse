@@ -26,7 +26,14 @@ SCRIP_MASTER_URL = ("https://margincalculator.angelbroking.com/"
 
 def totp_now(secret, digits=6, period=30):
     """RFC 6238 TOTP, standard library only."""
-    cleaned = secret.replace(" ", "").replace("-", "").upper()
+    cleaned = secret.strip().strip('"').strip("'")
+    if "secret=" in cleaned:  # full otpauth:// URL pasted by mistake
+        cleaned = cleaned.split("secret=")[1].split("&")[0]
+    cleaned = cleaned.replace(" ", "").replace("-", "").upper().rstrip("=")
+    if not cleaned.isalnum() or len(cleaned) % 8 in (1, 3, 6):
+        raise ValueError(
+            f"TOTP secret looks incomplete (length {len(cleaned)}). "
+            "Re-copy the full secret key from the Enable TOTP page.")
     cleaned += "=" * (-len(cleaned) % 8)  # restore stripped padding
     key = base64.b32decode(cleaned)
     counter = struct.pack(">Q", int(time.time()) // period)

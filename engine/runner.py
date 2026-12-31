@@ -241,6 +241,18 @@ class Runner:
                     self._open(engine, index, option_type)
                     break
 
+    def set_engine_enabled(self, name, enabled):
+        engine = self.engines.get(name)
+        if engine is None:
+            return False
+        engine.enabled = bool(enabled)
+        self.log(f"{name} {'ENABLED' if enabled else 'DISABLED'} by user")
+        return True
+
+    def set_kill_switch(self, on):
+        self.cfg["kill_switch"] = bool(on)
+        self.log(f"KILL SWITCH {'ON - all engines stopped' if on else 'OFF'} by user")
+
     def status(self):
         return {
             "running": self.running,
@@ -251,6 +263,10 @@ class Runner:
             "tick_age_seconds": (round(time.time() - self.last_tick_at, 1)
                                  if self.last_tick_at else None),
             "day_pnl_inr": round(self.day_pnl, 2),
+            "kill_switch": bool(self.cfg.get("kill_switch")),
+            "max_daily_loss_inr": self.cfg.get("max_daily_loss_inr"),
+            "session": {k: {"high": v["high"], "low": v["low"]}
+                        for k, v in self.session.items()},
             "open_positions": [
                 {"engine": p["engine"], "index": p["index"],
                  "symbol": p["contract"]["symbol"],

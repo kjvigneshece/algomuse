@@ -305,11 +305,18 @@ class Runner:
                     pos["peak"] = max(pos["peak"], premium)
                     pos["current"] = premium
                     reason = engine.check_exit(pos["entry"], premium, pos["peak"])
+                    if reason is None:
+                        opened = datetime.fromisoformat(pos["opened"])
+                        age_min = (now.replace(tzinfo=None) -
+                                   opened.replace(tzinfo=None)).total_seconds() / 60
+                        if age_min >= 45 and pos["peak"] < pos["entry"] * 1.10:
+                            reason = "TIME_STOP"
                     if reason or square_off or kill:
                         self._close(engine, reason or
                                     ("SQUARE_OFF" if square_off else "KILL_SWITCH"))
                 continue
-            if kill or square_off or not engine.can_trade():
+            if kill or square_off or (now.hour, now.minute) >= (14, 45) \
+                    or not engine.can_trade():
                 continue
             for index in TRADE_INDICES:
                 option_type = self.signal(engine.name, index)

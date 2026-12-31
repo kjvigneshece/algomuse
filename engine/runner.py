@@ -578,7 +578,7 @@ class Runner:
         out = []
         for r in self._scrips:
             sym = str(r.get("symbol", ""))
-            if all(part in sym.upper() for part in parts):
+            if all(part in sym.upper() or part in str(r.get("name","")).upper() for part in parts):
                 out.append({"symbol": sym, "name": r.get("name"),
                             "token": str(r.get("token")),
                             "exchange": r.get("exch_seg"),

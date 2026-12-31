@@ -86,8 +86,12 @@
     <div class="split">
       <div class="card">
         <div class="label">Current Paper Position</div>
-        <div id="position" style="font-size:19px;font-weight:600;line-height:1.55;margin-top:8px">NO OPEN POSITION</div>
-        <div class="note" id="positionNote" style="line-height:1.7;margin-top:4px"></div>
+        <div style="overflow-x:auto;margin-top:8px">
+        <table style="font-size:13px">
+          <thead><tr><th>Engine</th><th>Contract</th><th>Entry</th><th>Now</th><th>PnL</th></tr></thead>
+          <tbody id="positionRows"></tbody>
+        </table></div>
+        <div class="note" id="positionNote" style="line-height:1.7;margin-top:6px"></div>
       </div>
       <div class="card">
         <div class="label">Risk Controls</div>
@@ -343,10 +347,13 @@ function render(){
 
   const pos=(runner&&runner.open_positions)||[];
   if(pos.length){
-    $("position").textContent=pos.map(p=>p.engine+" · "+p.symbol+" "+p.option_type).join("  |  ");
-    $("positionNote").textContent=pos.map(p=>"Entry ₹"+p.entry+(p.current?" · Now ₹"+p.current:"")+" · Opened "+p.opened).join("  |  ");
+    $("positionRows").innerHTML=pos.map(p=>`<tr>
+      <td style="font-weight:600">${p.engine}</td><td>${p.symbol}</td>
+      <td>₹${p.entry}</td><td>${p.current?"₹"+p.current:"—"}</td>
+      <td class="${(p.floating_pnl||0)>=0?"pos":"neg"}" style="font-weight:700">${p.floating_pnl!=null?fmt(p.floating_pnl):"—"}</td></tr>`).join("");
+    $("positionNote").textContent="";
   }else{
-    $("position").textContent="NO OPEN POSITION";
+    $("positionRows").innerHTML='<tr><td colspan="5" style="color:#7d8ea3">NO OPEN POSITION</td></tr>';
     $("positionNote").textContent=runner&&runner.market_open?
       "Engines are watching. A paper position opens only when a rule matches.":
       "Market is closed. Engines start watching at 9:15 AM IST on trading days.";

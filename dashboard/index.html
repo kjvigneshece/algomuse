@@ -327,7 +327,7 @@
     <tr><td>DII</td><td>14,878.33</td><td>13,595.83</td><td class="pos">+1,282.50</td></tr>
     </tbody></table></div>
     <div class="note" id="fiiDii">Latest report: 31 Dec 2026 (provisional, NSE/BSE/MSEI). Updates after 6 PM IST each trading day.</div></div>
-    <canvas id="newsChart" width="900" height="180" style="width:100%;height:180px;margin-top:10px"></canvas>
+    <div id="newsDotInfo" style="color:#ffc53d;font-weight:700;margin-top:8px"></div><canvas id="newsChart" width="900" height="180" style="width:100%;height:180px;margin-top:10px"></canvas>
     <div class="note">News sentiment vs Nifty reaction — green: bullish news, red: bearish, line: Nifty close.</div></div>
     <div id="newsList" style="margin-top:14px;max-height:560px;overflow-y:auto;padding-right:4px"></div>
     <div class="card" style="margin-top:14px"><div class="label">Last 7 Days News Summary</div>
@@ -1114,14 +1114,12 @@ document.addEventListener("DOMContentLoaded",()=>{
         c.arc(60+i*130,60,8,0,7);c.fill();});
       cv.onclick=e=>{const r=cv.getBoundingClientRect();
         const x=(e.clientX-r.left)*900/r.width;
-        const hit=pts.find(([,i])=>Math.abs(x-(60+i*130))<40);
+        const hit=pts.find(([,i])=>Math.abs(x-(60+i*130))<70);
         if(hit){const titles=(window._newsTitles||[]);
-          $("newsSummary").insertAdjacentHTML("afterbegin",
-          "<div style='color:#ffc53d;font-weight:700'>"+hit[0]+": "+
-          (titles[hit[1]]||titles[0]||"News")+"</div>");}};
+          $("newsDotInfo").textContent=hit[0]+": "+(titles[hit[1]]||titles[0]||"News");}};
       c.fillStyle="#94a3b8";c.font="14px sans-serif";
       c.fillText("Today 15-min Nifty · dots at news time · 🟢 Bullish 🔴 Bearish",60,20);
-      ["25 Dec","26 Dec","29 Dec","30 Dec","31 Dec","01 Jan","02 Jan"].forEach((d,i)=>
+      ["09:15","10:15","11:15","12:15","13:15","14:15","15:15"].forEach((d,i)=>
         c.fillText(d,35+i*130,175));}
   }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}
 

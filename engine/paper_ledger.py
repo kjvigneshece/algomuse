@@ -7,6 +7,8 @@ costs and drawdown. Win rate alone is not profit.
 import csv
 import os
 
+from engine.persistence import load_state, save_state
+
 LEDGER_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "ledger.csv")
 FIELDS = ["date", "time", "opened_time", "engine", "setup", "index",
           "contract", "strike", "option_type",
@@ -26,10 +28,17 @@ def log_trade(row):
         if new_file:
             writer.writeheader()
         writer.writerow({k: row.get(k, "") for k in FIELDS})
+    state = load_state()
+    state["trades"] = state.get("trades", []) + [
+        {k: row.get(k, "") for k in FIELDS}]
+    save_state(state)
     return row
 
 
 def load_trades():
+    state = load_state()
+    if state.get("trades"):
+        return state["trades"]
     if not os.path.exists(LEDGER_PATH):
         return []
     with open(LEDGER_PATH) as f:

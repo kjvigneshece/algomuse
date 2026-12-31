@@ -442,6 +442,7 @@ function render(){
     ["Signal Source","VALID","Index spot signals from Angel One quotes"],
     ["Instrument Master","AVAILABLE","NFO/BFO option contracts from scrip master"],
     ["Request Guard","HEALTHY","2-second polling, well within API limits"],
+    ["Data Persistence",runner&&runner.durable?"DURABLE":"NOT SET","History and open positions survive redeploys when GITHUB_TOKEN is set"],
   ].map(([l,v,n])=>`<div class="card"><div class="label">${l}</div>
     <div class="big" style="font-size:20px">${v}</div><div class="note">${n}</div></div>`).join("");
   $("brokerStatus").innerHTML=`

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from engine.engines import PaperEngine, load_config
 from engine.paper_ledger import log_trade
+from engine.persistence import load_state, persistence_status, save_state
 
 IST = timezone(timedelta(hours=5, minutes=30))
 INDEX_TOKENS = {"NIFTY": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"),
@@ -58,6 +59,50 @@ class Runner:
         self.log("Runner initialised — paper only, real orders locked")
         self.running = False
         self._instruments = None
+        self._restore()
+
+    def _restore(self):
+        try:
+            state = load_state()
+            today = str(ist_now().date())
+            if state.get("day") == today:
+                self.day_pnl = float(state.get("day_pnl") or 0)
+                for name, count in (state.get("trades_today") or {}).items():
+                    if name in self.engines:
+                        self.engines[name].trades_today = int(count)
+                for name, pos in (state.get("positions") or {}).items():
+                    if name not in self.engines:
+                        self.engines[name] = PaperEngine({
+                            "name": name, "enabled": False,
+                            "role": "Manual trades from AI Analysis tab",
+                            "entry_trigger": "User presses BUY",
+                            "index": [pos.get("index", "NIFTY")],
+                            "stop_loss_pct": pos.get("sl_pct", 25),
+                            "target_pct": pos.get("target_pct", 50),
+                            "trailing_stop_loss_pct": 15,
+                            "max_trades_per_day": 99})
+                    self.positions[name] = pos
+                if self.positions:
+                    self.log(f"[TELEMETRY] Restored {len(self.positions)} "
+                             "open paper position(s) after restart")
+        except Exception:
+            pass
+
+    def _persist(self):
+        try:
+            state = load_state()
+            state["day"] = str(ist_now().date())
+            state["day_pnl"] = self.day_pnl
+            state["trades_today"] = {n: e.trades_today
+                                     for n, e in self.engines.items()}
+            state["positions"] = {
+                name: {**pos,
+                       "sl_pct": self.engines[name].stop_loss_pct,
+                       "target_pct": self.engines[name].target_pct}
+                for name, pos in self.positions.items()}
+            save_state(state)
+        except Exception:
+            pass
 
     def log(self, message):
         stamp = ist_now().strftime("%H:%M:%S")
@@ -183,6 +228,7 @@ class Runner:
             "option_type": option_type, "entry": premium, "peak": premium,
             "opened": ist_now().isoformat(timespec="seconds"),
         }
+        self._persist()
 
     def _close(self, engine, reason):
         pos = self.positions.pop(engine.name)
@@ -207,6 +253,7 @@ class Runner:
         self.day_pnl += saved["pnl_inr"]
         self.log(f"[EXECUTION] {engine.name} EXIT {pos['index']} {pos['option_type']} "
                  f"@ {exit_premium} ({reason}) PnL {saved['pnl_inr']}")
+        self._persist()
         return saved
 
     def tick(self):
@@ -388,6 +435,7 @@ class Runner:
                                  if self.last_tick_at else None),
             "day_pnl_inr": round(self.day_pnl, 2),
             "kill_switch": bool(self.cfg.get("kill_switch")),
+            "durable": persistence_status()["durable"],
             "max_daily_loss_inr": self.cfg.get("max_daily_loss_inr"),
             "session": {k: {"high": v["high"], "low": v["low"]}
                         for k, v in self.session.items()},

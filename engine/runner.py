@@ -574,11 +574,11 @@ class Runner:
         if not hasattr(self, "_scrips"):
             from feed.angel_one import AngelOneFeed
             self._scrips = AngelOneFeed.scrip_master()
-        q = q.upper().replace(" ", "")
+        parts = q.upper().split()
         out = []
         for r in self._scrips:
             sym = str(r.get("symbol", ""))
-            if q in sym.upper().replace(" ", ""):
+            if all(part in sym.upper() for part in parts):
                 out.append({"symbol": sym, "name": r.get("name"),
                             "token": str(r.get("token")),
                             "exchange": r.get("exch_seg"),

@@ -1101,7 +1101,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     $("newsTrend").textContent=trend;
     $("newsTrendNote").textContent="Bullish news "+bull+" · Bearish news "+bear+" · FII +₹1,493 Cr, DII +₹1,283 Cr (31 Dec) — both net buyers support the trend.";
     fetch("/api/candles?index=NIFTY&interval=FIFTEEN_MINUTE&days=30").then(r=>r.json()).then(d=>{
-      const closes=(d.candles||[]).map(c=>c.close).filter(v=>v>20000);
+      const cs=(d.candles||[]).filter(c=>c.close>20000);const closes=cs.map(c=>c.close);
       const cv=$("newsChart"); if(!cv||!closes.length)return;
       const c=cv.getContext("2d");c.clearRect(0,0,900,180);
       const mn=Math.min(...closes),mx=Math.max(...closes);
@@ -1121,7 +1121,7 @@ document.addEventListener("DOMContentLoaded",()=>{
           $("newsDotInfo").textContent=hit[0]+": "+(titles[hit[1]]||titles[0]||"News");}};
       c.fillStyle="#94a3b8";c.font="14px sans-serif";
       c.fillText("Last 1 month - 15-min Nifty - "+closes.length+" points",40,20);
-      ["Week 1","Week 2","Week 3","Week 4"].forEach((t,i)=>c.fillText(t,40+i*260,175));
+      [0,.33,.66,1].forEach((f,i)=>{const t=(cs[Math.floor(f*(cs.length-1))]||{}).time||"";c.fillText(t.slice(0,5),40+i*260,175);});
     }).catch(()=>{});
   }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}
 

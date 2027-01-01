@@ -651,7 +651,9 @@ class Runner:
                 b["low"] = min(b["low"], price)
                 b["close"] = price
             out = [buckets[k] for k in sorted(buckets)]
-        self._candle_cache[key] = (_time.time(), out)
+            return out  # fallback: never cache, retry next call
+        if len(out) > 10:
+            self._candle_cache[key] = (_time.time(), out)
         return out
 
     def status(self):

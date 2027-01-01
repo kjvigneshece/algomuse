@@ -618,7 +618,7 @@ class Runner:
         import time as _time
         key = (index, interval, days)
         cached = self._candle_cache.get(key)
-        if cached and _time.time() - cached[0] < 60:
+        if cached and _time.time() - cached[0] < 3600:
             return cached[1]
         exchange, token = INDEX_TOKENS[index]
         now = datetime.now(IST)
@@ -651,7 +651,9 @@ class Runner:
                 b["low"] = min(b["low"], price)
                 b["close"] = price
             out = [buckets[k] for k in sorted(buckets)]
-            return out  # fallback: never cache, retry next call
+            if cached:
+                return cached[1]  # last good data beats blank graph
+            return out
         if len(out) > 10:
             self._candle_cache[key] = (_time.time(), out)
         return out

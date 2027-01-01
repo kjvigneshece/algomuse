@@ -181,7 +181,7 @@ class Runner:
             change = self._change_pct(index, 1)
             if change is None:
                 return None
-            return "CE" if change > 0.07 else "PE" if change < -0.07 else None
+            return "CE" if change > 0.12 else "PE" if change < -0.12 else None
         if engine_name == "Supreme":
             high = self.session[index]["high"]
             low = self.session[index]["low"]
@@ -322,8 +322,8 @@ class Runner:
                 option_type = self.signal(engine.name, index)
                 if option_type:
                     score = self.analysis()["indices"][index]["score"]
-                    if (option_type == "CE" and score < 2) or \
-                       (option_type == "PE" and score > -2):
+                    if (option_type == "CE" and score < 3) or \
+                       (option_type == "PE" and score > -3):
                         self.log(f"[RISK] {engine.name} {index} "
                                  f"{option_type} blocked: analysis "
                                  f"score {score} not confirming")

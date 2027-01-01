@@ -818,8 +818,10 @@ function renderLw(cs){
       downColor:"#f23645",borderVisible:false,
       wickUpColor:"#089981",wickDownColor:"#f23645"});
     const yr=new Date().getFullYear();
-    const data=cs.map(c=>({time:Math.floor(new Date(yr+"-"+c.time.replace(" ","T")+":00+05:30").getTime()/1000),
-      open:c.open,high:c.high,low:c.low,close:c.close}))
+    const data=cs.map(c=>{let y=yr;const mo=+c.time.slice(0,2);
+      if(mo>new Date().getMonth()+1)y=yr-1;
+      return {time:Math.floor(new Date(y+"-"+c.time.replace(" ","T")+":00+05:30").getTime()/1000),
+      open:c.open,high:c.high,low:c.low,close:c.close};})
       .filter((c,i,a)=>i===0||c.time>a[i-1].time);
     ser.setData(data);lwSeries=ser;
     const vol=lwChart.addHistogramSeries({priceFormat:{type:"volume"},

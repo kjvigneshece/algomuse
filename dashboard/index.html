@@ -893,6 +893,7 @@ async function loadGraph(){
     graphView=graphCandles.length>90?
       [graphCandles.length-90,graphCandles.length]:null;
     $("graphInfo").textContent=sym+" · "+graphCandles.length+" candles · Angel One data";
+    if(!graphCandles.length){$("graphInfo").textContent="Loading candles, retrying...";setTimeout(loadGraph,20000);}
     drawGraph(); renderLw(graphCandles);
   }catch(e){$("graphInfo").textContent="Chart data unavailable: "+e;}
 }

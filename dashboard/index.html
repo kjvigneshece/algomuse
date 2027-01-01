@@ -1120,7 +1120,7 @@ document.addEventListener("DOMContentLoaded",()=>{
         if(hit){const titles=(window._newsTitles||[]);
           $("newsDotInfo").textContent=hit[0]+": "+(titles[hit[1]]||titles[0]||"News");}};
       c.fillStyle="#94a3b8";c.font="14px sans-serif";
-      c.fillText(Last 1 month · 15-min Nifty · "+closes.length+" points",40,20);
+      c.fillText("Last 1 month - 15-min Nifty - "+closes.length+" points",40,20);
       ["Week 1","Week 2","Week 3","Week 4"].forEach((t,i)=>c.fillText(t,40+i*260,175));
     }).catch(()=>{});
   }catch(e){$("newsList").innerHTML='<div class="note">News unavailable.</div>';}

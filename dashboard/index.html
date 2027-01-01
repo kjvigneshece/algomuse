@@ -264,7 +264,7 @@
         <select id="graphInterval" style="display:none">
           <option value="ONE_MINUTE">1m</option>
           <option value="FIVE_MINUTE">5m</option>
-          <option value="FIFTEEN_MINUTE">15m</option>
+          <option value="FIFTEEN_MINUTE" selected>15m</option>
           <option value="ONE_HOUR">1h</option>
         </select>
         <span class="note" id="graphInfo" style="display:none"></span>
@@ -773,7 +773,7 @@ async function aiSell(){
     "Could not sell: "+(r.error||"unknown");
   refresh();}
 
-let graphCandles=[],graphView=null,graphDays=1,graphPriceScale=1;
+let graphCandles=[],graphView=null,graphDays=30,graphPriceScale=1;
 function setTf(iv){$("graphInterval").value=iv;
   document.querySelectorAll(".tfBtn2").forEach(b=>b.style.opacity=b.textContent===iv.replace("ONE_MINUTE","1m").replace("FIVE_MINUTE","5m").replace("FIFTEEN_MINUTE","15m").replace("ONE_HOUR","1h")?1:.45);
   graphDays=iv==="ONE_MINUTE"?1:iv==="FIVE_MINUTE"?7:30;

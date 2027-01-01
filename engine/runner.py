@@ -324,9 +324,9 @@ class Runner:
                     score = self.analysis()["indices"][index]["score"]
                     if (option_type == "CE" and score < 2) or \
                        (option_type == "PE" and score > -2):
-                        self._event("RISK", f"{engine.name} {index} "
-                                    f"{option_type} blocked: analysis "
-                                    f"score {score} not confirming")
+                        self.log(f"[RISK] {engine.name} {index} "
+                                 f"{option_type} blocked: analysis "
+                                 f"score {score} not confirming")
                         continue
                     self._open(engine, index, option_type)
                     break
@@ -750,7 +750,9 @@ class Runner:
             except Exception as exc:  # keep the runner alive, report honestly
                 self.last_error = str(exc)[:300]
                 self.log(f"[RISK] ERROR: {self.last_error}")
-                self.feed.jwt = None
+                if any(k in self.last_error.lower() for k in
+                       ("auth", "token", "login", "401", "403")):
+                    self.feed.jwt = None
                 # Back off on rate limits instead of hammering the API.
                 if "429" in self.last_error or "rate" in self.last_error.lower():
                     time.sleep(30)
